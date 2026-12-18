@@ -1,8 +1,11 @@
 # Superlinear Multiplicative Formula Lower Bounds and Formula-vs-DAG Separations over F_2
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25396344.svg)](https://doi.org/10.5281/zenodo.25396344)
+
 This repository contains the compiled preprint (`paper/main.pdf`, source in `paper/main.tex`) and the minimal self-contained Lean 4 formalization (`lean/CircuitDiffFourier/`) proving the first unconditional superlinear lower bound on multiplicative formula complexity `L^(f)` (`B_2-Formula o XOR` with free arbitrary affine leaves and free internal XOR gates at every depth) together with an unconditional `Omega(sqrt(log n))` formula-vs-DAG separation on elementary symmetric polynomials `e_{2^m}`.
 
 Author: Arseniy Varlamov (Central University, `arceniyvarlamov@gmail.com`)
+Zenodo DOI (latest version): https://doi.org/10.5281/zenodo.25396344 (v1.0.1: https://doi.org/10.5281/zenodo.25396345)
 
 ## Summary of Verified Results
 
