@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this paper or Lean 4 artifact, please cite it as below."
+type: software
+title: "Superlinear Multiplicative Formula Lower Bounds and Formula-vs-DAG Separations over F_2 via Affine Degree-Codimension Entropy"
+authors:
+  - family-names: "Varlamov"
+    given-names: "Arseniy"
+    affiliation: "Central University"
+    email: "arceniyvarlamov@gmail.com"
+repository-code: "https://github.com/ArseniyVarlamov/multiplicative-formula-lower-bounds"
+date-released: 2026-12-18
+license: MIT
+keywords:
+  - multiplicative complexity
+  - Boolean formulas
+  - circuit lower bounds
+  - parity leaves
+  - Lean 4

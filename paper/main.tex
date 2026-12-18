@@ -1,0 +1,1221 @@
+\documentclass[10pt]{article}
+
+\usepackage[margin=0.75in]{geometry}
+\usepackage{amsmath,amsthm,mathtools}
+\usepackage{newtxtext,newtxmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[compact]{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\allowdisplaybreaks
+\linespread{0.97}
+\setlist{itemsep=1pt,topsep=2pt,parsep=0pt}
+\makeatletter
+\g@addto@macro\normalsize{%
+  \setlength\abovedisplayskip{3.5pt plus 1.5pt minus 1pt}%
+  \setlength\belowdisplayskip{3.5pt plus 1.5pt minus 1pt}%
+  \setlength\abovedisplayshortskip{2pt plus 1pt}%
+  \setlength\belowdisplayshortskip{2pt plus 1pt}%
+}
+\def\thm@space@setup{\thm@preskip=4pt plus 1pt minus 1pt\thm@postskip=4pt plus 1pt minus 1pt}
+\makeatother
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\Ftwo}{\mathbb{F}_2}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Land}{L^{\wedge}}
+\newcommand{\Cand}{C_{\wedge}}
+\newcommand{\IP}{\mathrm{IP}}
+\newcommand{\Pf}{\mathrm{Pf}_2}
+\newcommand{\affcodim}{\mathrm{affDegCodim}}
+\newcommand{\constcodim}{\mathrm{affConstCodim}}
+\newcommand{\degbad}{\mathrm{degBad}}
+\newcommand{\keff}{k_{\mathrm{eff}}}
+\newcommand{\entpen}{g}
+\newcommand{\spinedeg}{\mathrm{spineDeg}}
+\newcommand{\Btwo}{B_2}
+\newcommand{\Utwo}{U_2}
+\newcommand{\SparseDAG}{\mathrm{SparseDAG}(1)}
+\newcommand{\KShared}{\mathrm{KSharedGateDAG}}
+
+\title{Superlinear Multiplicative Formula Lower Bounds and Formula-vs-DAG Separations over \texorpdfstring{$\Ftwo$}{F2} via Affine Degree-Codimension Entropy}
+
+\author{Arseniy Varlamov\\
+Central University\\
+\texttt{arceniyvarlamov@gmail.com}}
+
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We study the multiplicative formula complexity $\Land(f)$ of Boolean functions $f : \Ftwo^n \to \Ftwo$, the minimum number of AND gates in a fan-out-1 formula over $\{\wedge, \oplus, 1\}$ with free arbitrary affine leaves and free internal XOR gates at every depth. We prove that $\Land(f)$ equals the multiplicative gate count of standard $\Btwo\text{-Formula} \circ \oplus$ (and lies within a factor of $2$ of its total gate and leaf counts), as well as the size of fan-out-1 $\{\wedge, \oplus, 1\}$-circuits. Because internal XORs are free at every depth, inner product satisfies $\Land(\IP_{2m}) \le m$, separating $\Btwo\text{-Formula} \circ \oplus$ from Tal's $\Utwo\text{-Formula} \circ \oplus$ (STOC 2017), where $\IP_{2m}$ requires $\Omega(m^2/\log^2 m)$ leaves, while free affine leaves collapse Nechiporuk (1966) and Fischer, Meyer, and Paterson (1982).
+
+We prove the first unconditional superlinear lower bound on $\Land(f)$ for an explicit Boolean function. Introducing a Pure Binary Entropy Potential driven by proportional degree-budget partitioning, we show that for every rational $\alpha > 0$ and every multiplicative formula $F$ over $\Ftwo^n$, there exists an affine subspace of codimension at most $\alpha |F|$ on which $\deg_{\Ftwo}(F) < R(\alpha) = 2^{O(1/\alpha^2)}$, removing the $\log(1/\alpha)$ exponent overhead of heavy-light decompositions. Combined with a mod-2 Pfaffian lower bound on elementary symmetric polynomials $e_{2m}$, this gives $\Land(e_{2^m}) = \Omega(n\sqrt{\log n})$ for $2^m \in (n/8, n/4]$, contrasting with an explicit carry-save full-adder DAG of size $\Cand(e_{2^m}) \le n - 1$ at depth $m$ and establishing an unconditional $\Omega(\sqrt{\log n})$ formula-vs-DAG separation. We also prove an $R(\alpha) \ge 2^{\Omega(1/\alpha)}$ minimax barrier on a variable-disjoint tree family $T_d$, refute sublinear degree-codimension for general DAGs, and extend our bounds to out-degree $k$-shared DAGs ($\Omega((n/2^k)\sqrt{\log n})$) and in-degree $k$-multi-parent DAGs ($\Omega(n^2/(k+1))$, with $\Omega(n^2)$ for $\SparseDAG$ skew out-forests). All theorems are formally machine-checked in Lean 4 using only the standard axioms \texttt{[propext, Classical.choice, Quot.sound]}.
+\end{abstract}
+
+\section{Introduction and Related Work}
+\label{sec:intro}
+
+\subsection{Multiplicative Complexity and Multiplicative Formulas}
+
+Over the binary field $\Ftwo$, every Boolean function $f : \Ftwo^n \to \Ftwo$ can be computed by a straight-line program (a Boolean circuit, or DAG) over the basis $\{\wedge, \oplus, 1\}$. The \emph{multiplicative complexity} $\Cand(f)$, introduced by Schnorr~\cite{Schnorr1974} and developed systematically by Boyar, Peralta, and Pochuev~\cite{BPP2000}, is the minimum number of AND ($\wedge$) gates in any $\{\wedge, \oplus, 1\}$-circuit computing $f$, where XOR ($\oplus$), negation, and constants are free. Multiplicative complexity plays a central role in both circuit complexity and cryptography, since nonlinear multiplications dominate the cost of multiparty computation, fully homomorphic encryption, zero-knowledge proofs, and side-channel masking~\cite{BFP2016,FPT2016}.
+
+For more than five decades following Schnorr~\cite{Schnorr1974,Schnorr1988} and Mirwald and Schnorr~\cite{MirwaldSchnorr1987}, the best explicit single-output lower bound for unrestricted multiplicative circuits remained $\Cand(f) \ge n - 1$, derived from algebraic degree. Very recently, Braulov, Chukhin, Kulikov, Levitskii, Levtsov, Mihajlin, and Smal~\cite{Braulov2026} broke this barrier by proving $\Cand(f) \ge \frac{3}{2} n - k$ for $k$-directional affine dispersers~\cite{GPT2022} and plugging in the explicit $O(\log n)$-directional affine dispersers of Li and Zhong~\cite{LiZhong2024} to obtain $\Cand(f_n) \ge \frac{3}{2}n - O(\log n)$ in $\mathsf{P}$ (and $\frac{5}{2}n - O(\log n)$ for multi-output maps). Proving any superlinear lower bound $\omega(n)$ for unrestricted $\Cand(f)$ remains wide open.
+
+In this paper we study the natural formula counterpart of multiplicative complexity: the \emph{multiplicative formula complexity} $\Land(f)$, defined as the minimum number of AND gates in a fan-out-1 formula over $\{\wedge, \oplus, 1\}$ whose leaves are arbitrary affine linear functionals $L(x) + c$ over $\Ftwo^n$ and whose internal XOR gates are completely free at every depth. Equivalently, as we prove in Section~\ref{sec:models}, $\Land(f)$ is exact (factor $1$) for the number of non-affine binary gates in a standard full-basis formula with parity leaves ($\Btwo\text{-Formula} \circ \oplus$), lies within a factor of $2$ of the total binary gate count and total leaf count of $\Btwo\text{-Formula} \circ \oplus$, and is exactly equal to the AND-gate count of fan-out-1 $\{\wedge, \oplus, 1\}$-circuits.
+
+\subsection{Why Classical Formula Lower Bounds Fail under Free Internal XORs}
+
+A natural question is whether classical superlinear formula lower bounds already apply to $\Land(f)$ or $\Btwo\text{-Formula} \circ \oplus$. Every standard method breaks down for structural reasons:
+
+\begin{enumerate}[leftmargin=2em]
+\item \textbf{Nechiporuk's method (1966).} Nechiporuk~\cite{Nechiporuk1966} proved $\Omega(n^2 / \log n)$ lower bounds for unrestricted $\Btwo$-formulas by counting variable occurrences at the leaves. In $\Btwo\text{-Formula} \circ \oplus$, every leaf is an arbitrary affine form $\bigoplus_{i \in S} x_i \oplus c$ at cost $0$. A formula with only $n$ AND gates can contain $\Omega(n^2)$ distinct literal occurrences inside its affine leaves, which reduces Nechiporuk's subfunction counting bound to $O(n / \log n)$.
+\item \textbf{Fischer, Meyer, and Paterson (1982).} For symmetric functions, Fischer, Meyer, and Paterson~\cite{FMP1982} proved $\Omega(n \log n)$ lower bounds for $\Btwo$-formulas by showing that a small formula must contain many variable leaves that can be simplified via restrictions. Allowing free parity leaves destroys variable-occurrence counting and invalidates their restriction step.
+\item \textbf{De Morgan formula bounds.} The bounds of Subbotovskaya~\cite{Subbotovskaya1961}, Khrapchenko~\cite{Khrapchenko1971}, H\aa stad~\cite{Hastad1998}, and Komargodski, Raz, and Tal~\cite{KRT2017} apply to the De Morgan basis $\Utwo = \{\wedge, \vee, \neg\}$, which excludes XOR gates entirely.
+\item \textbf{Parity-leaf De Morgan formulas $\Utwo\text{-Formula} \circ \oplus$ (Tal, STOC 2017).} Tal~\cite{Tal2017} proved $\Omega(n^2 / \log^2 n)$ lower bounds for $\Utwo\text{-Formula} \circ \oplus$, namely De Morgan formulas equipped with arbitrary parity leaves, on the inner product function $\IP_{2m}(x, y) = \bigoplus_{i=1}^m x_i y_i$. However, $\Utwo\text{-Formula} \circ \oplus$ forbids internal XOR gates above the leaf layer. Once internal XOR gates are permitted at every depth (as in $\Btwo\text{-Formula} \circ \oplus$), $\IP_{2m}$ is computed trivially by a sum of $m$ pairwise products using exactly $m = n/2$ AND gates and $2m$ leaves (Proposition~\ref{prop:ip-ub}). Thus $\Btwo\text{-Formula} \circ \oplus$ is strictly stronger than $\Utwo\text{-Formula} \circ \oplus$, and every quadratic function has linear complexity $\Land(f) \le n/2$.
+\item \textbf{Algebraic formula bounds.} Lower bounds for arithmetic formulas and multilinear formulas (such as Kalorkoti~\cite{Kalorkoti1985} and Raz~\cite{Raz2004,Raz2009}) study formal polynomial identity over a ring or require syntactic multilinearity. In Boolean computation over $\Ftwo$, the field equation $x_i^2 = x_i$ allows arbitrary non-multilinear cancellations and functional identities that break formal algebraic arguments.
+\end{enumerate}
+
+To the best of our knowledge, no unconditional superlinear lower bound was previously known for $\Land(f)$ (or equivalently $\Btwo\text{-Formula} \circ \oplus$), nor was any unconditional super-constant separation known between multiplicative formulas $\Land(f)$ and general multiplicative DAGs $\Cand(f)$ on an explicit Boolean function.
+
+\subsection{Summary of Main Results}
+
+Our central complexity measure is the \emph{affine degree-codimension} $\affcodim(f, r)$ of a Boolean function $f : V \to \Ftwo$ on a finite-dimensional $\Ftwo$-vector space $V$, defined as the minimum codimension $c$ of an affine subspace $a + W \subseteq V$ on which $\deg_{\Ftwo}(f|_{a+W}) < r$.
+
+\begin{theorem}[Pure Binary Entropy Degree-Codimension Bound]
+\label{thm:main-deg-codim}
+There exists an explicit computable function $R_{\mathrm{bin}} : \Q_{>0} \to \N$ satisfying $R_{\mathrm{bin}}(\alpha) \le 2^{3456 \lceil 4/\alpha \rceil^2}$ for all $0 < \alpha \le 1/3$ such that for every finite-dimensional $\Ftwo$-vector space $V$, every rational $\alpha > 0$, and every multiplicative formula $F$ over $V$,
+\[
+\affcodim(F, R_{\mathrm{bin}}(\alpha)) \le \alpha \cdot |F|,
+\]
+where $|F|$ denotes the number of AND gates of $F$. Equivalently, for every integer $M \ge 1$,
+\[
+M \cdot \affcodim\bigl(F, R_{\mathrm{bin}}(1/M)\bigr) \le |F|.
+\]
+\end{theorem}
+
+The key feature of Theorem~\ref{thm:main-deg-codim} is that $\log_2 R_{\mathrm{bin}}(\alpha) = O(1/\alpha^2)$ has no $\log(1/\alpha)$ factor. Pairing it with a mod-2 Pfaffian bound on $e_d(x) = \sum_{|S|=d}\prod_{i \in S} x_i$ yields our main lower bound and separation.
+
+\begin{theorem}[Superlinear Multiplicative Formula Lower Bound and Formula-vs-DAG Separation]
+\label{thm:main-separation}
+Let $N_{0,\mathrm{bin}} = \lceil \exp(2 \cdot 10^7) \rceil$. For every integer $n \ge N_{0,\mathrm{bin}}$, set $k = \lfloor \log_2(n/4) \rfloor$ and $d = 2^k \in (n/8, n/4]$. Then:
+\begin{enumerate}[leftmargin=2em]
+\item Every multiplicative formula $F$ (and every $\Btwo\text{-Formula} \circ \oplus$ formula $G$) computing $e_d : \Ftwo^n \to \Ftwo$ satisfies
+\[
+\Land(e_d) \ge \frac{1}{2500}\, n \sqrt{\ln n}
+\qquad \text{and} \qquad
+\Land(e_d) \ge \frac{1}{4000}\, n \sqrt{\log_2 n}.
+\]
+The same bounds hold simultaneously for $\mathrm{multSize}(G)$, $\mathrm{gateSize}(G)$, and $\mathrm{leafSize}(G)$.
+\item There exists an unrestricted $\{\wedge, \oplus, 1\}$-DAG of size at most $n - 1$ AND gates and multiplicative depth at most $k$ computing $e_d$ identically on $\Ftwo^n$.
+\end{enumerate}
+Hence $\Land(e_d) / \Cand(e_d) = \Omega(\sqrt{\log n})$.
+\end{theorem}
+
+The round constants $1/2500$, $1/4000$, and $N_{0,\mathrm{bin}}$ are unoptimized formalization choices. Remark~\ref{rem:constants} tightens the analytic constant to exceed $1/887$ for $n\sqrt{\log_2 n}$. In Section~\ref{sec:barriers}, we also prove an $R(\alpha) \ge 2^{\Omega(1/\alpha)}$ minimax barrier on a variable-disjoint tree family $T_d$ (Theorem~\ref{thm:td-barrier}) and refute sublinear degree-codimension for unrestricted DAGs at depth $\lceil \log_2 R \rceil$ (Proposition~\ref{prop:dag-refutation}). Finally, we extend our bounds to two structurally distinct DAG classes:
+
+\begin{theorem}[Out-Degree $k$-Shared DAGs]
+\label{thm:k-shared-dag}
+Let $C$ be an arbitrary-fan-out $\{\wedge, \oplus, 1\}$-DAG with at most $k$ shared gates (gates of out-degree $\ge 2$, each allowed unbounded fan-out $B = \infty$, so removing them leaves a forest of multiplicative formulas). Then for every rational $\alpha > 0$,
+\[
+\affcodim\Bigl(C,\; 2^k \cdot R_{\mathrm{bin}}\bigl(\alpha / 2^{k+1}\bigr)\Bigr) \le \alpha \cdot |C|.
+\]
+In particular, for every integer $n \ge N_{0,\mathrm{bin}}$ and every $k \in \N$ with $2^k \lfloor \sqrt{n} \rfloor \le n/8$, every out-degree $k$-shared DAG computing $e_{2^{\lfloor \log_2(n/4) \rfloor}}$ satisfies
+\[
+|C| \ge \frac{1}{5000} \cdot \frac{n}{2^k} \sqrt{\ln n}.
+\]
+\end{theorem}
+
+\begin{theorem}[In-Degree $k$-Multi-Parent DAGs and Skew Out-Forests]
+\label{thm:k-multiparent-dag}
+Let $C$ be an arbitrary-arity, arbitrary-fan-out ($B = \infty$), arbitrary-depth ($D = \infty$) $\{\wedge, \oplus, 1\}$-DAG of size $s$ on $\Ftwo^n$, and let $U \subseteq [s]$ cover all multi-parent gates (gates depending on at least two prior AND gates across both input wires combined), with $k = |U|$.
+\begin{enumerate}[leftmargin=2em]
+\item If $k = 0$ (so $C$ is a $\SparseDAG$ skew out-forest), then for every $d \ge 1$, $\affcodim(C, d+2) \le \lfloor s / (d+1) \rfloor$. Computing $e_{2m}$ ($2 \le m \le n/2$) requires $(n - 2m)(2m - 1) \le 2s$, and for $2^r \in (n/8, n/4]$ ($r \ge 2$) gives $3 n^2 \le 64 s + 24 n$, hence $s = \Omega(n^2)$.
+\item For general $k = |U|$ and every $d \ge 1$, $\affcodim(C, (2k+1)(d+1) + 1) \le \lfloor 2(s - k) / (d+1) \rfloor$. Computing $e_{2m}$ whenever $2(2k+1) \le 2m - 1$ and $2m \le n$ requires
+\[
+(n - 2m)\left\lfloor \frac{2m - 1}{2k + 1} \right\rfloor \le 4(s - k),
+\]
+giving $s = \Omega(n^2 / (k + 1))$, which remains polynomial superlinear $\Omega(n^{1+\varepsilon})$ for all $k \le n^{1-\varepsilon}$ with no arity restriction on the $k$ multi-parent gates.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Comparison Across Boolean Formula and Circuit Models}
+
+Table~\ref{tab:comparison} summarizes how our model and bounds sit relative to classical Boolean formula models, parity-leaf De Morgan formulas, and multiplicative DAGs.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{0.93}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Model & Leaves & Internal XOR & $\IP_{2m}$ Size & Best Explicit Lower Bound \\
+\midrule
+$\Utwo$-Formula (De Morgan) & literals & forbidden & $\Theta(n^2)$ & $\Omega(n^{3 - o(1)})$ \cite{Hastad1998,Tal2017} \\
+$\Btwo$-Formula & literals & binary (cost 1) & $\Theta(n)$ & $\Omega(n^2 / \log n)$ \cite{Nechiporuk1966} \\
+$\Utwo\text{-Formula} \circ \oplus$ \cite{Tal2017} & parities & forbidden & $\Omega(n^2 / \log^2 n)$ & $\Omega(n^2 / \log^2 n)$ \cite{Tal2017} \\
+$\Btwo\text{-Formula} \circ \oplus$ ($\Land$, this work) & parities & free at all depths & $n/2$ (Prop.~\ref{prop:ip-ub}) & $\Omega(n\sqrt{\log n})$ (Thm.~\ref{thm:main-separation}) \\
+Out-deg $k$-shared DAG & parities & free at all depths & $\le n/2$ & $\Omega((n/2^k)\sqrt{\log n})$ (Thm.~\ref{thm:k-shared-dag}) \\
+In-deg $k$-multi-parent DAG & parities & free at all depths & $\le n/2$ & $\Omega(n^2/(k+1))$ (Thm.~\ref{thm:k-multiparent-dag}) \\
+Unrestricted $\{\wedge,\oplus,1\}$-DAG ($\Cand$) & parities & free at all depths & $n/2$ & $\frac{3}{2}n - O(\log n)$ \cite{Braulov2026} \\
+\bottomrule
+\end{tabular}
+\caption{Comparison of Boolean formula and multiplicative DAG models over $\Ftwo$ ($n = 2m$ for $\IP_{2m}$). Out-degree $k$-shared DAGs bound gates with fan-out $\ge 2$, whereas in-degree $k$-multi-parent DAGs bound gates with $\ge 2$ prior AND-gate inputs.}
+\label{tab:comparison}
+\end{table}
+
+\subsection{Technical Overview}
+
+The proof of Theorems~\ref{thm:main-deg-codim} and~\ref{thm:main-separation} has three parts. First (Section~\ref{sec:pfaffian}), on $\mathbf{1}^\perp \subseteq \Ftwo^n$, the $2m$-th iterated directional derivative of $e_{2m}$ equals the mod-2 Pfaffian of the Gram matrix, which combines with symplectic normal form to give $\affcodim(e_{2m}, 2m) \ge \lceil(n - 2m)/2\rceil$. Second (Sections~\ref{sec:gibbs} and~\ref{sec:potential}), replacing heavy-light path-length schedules by a proportional degree-budget counter $\degbad(F, D)$ and the convex Pure Binary Entropy Potential $\entpen(\keff, u) = \frac{1}{4} u \max(0, \keff + 2\log_2(u/2))$, we prove a constant-forcing invariant closed at XOR gates by convexity and at balanced AND gates by the Gibbs binary entropy inequality $25 < 32$ (and its floor-rounding refinement $3600 < 3751$). Third (Section~\ref{sec:dyadic}), starting from the degree-3 base bound $\affcodim(F, 3) \le \frac{2}{3}|F|$, a dyadic bootstrap alternates constant forcing with proportional opening for $3 q_j$ rounds per stage, shrinking unmarked mass by $e^{-5/2} \le 1/8$ and achieving $R_{\mathrm{bin}}(\alpha) \le 2^{3456 \lceil 4/\alpha \rceil^2}$ without a $\log(1/\alpha)$ exponent factor.
+
+\section{Models, Exact Equivalences, and Upper Bounds}
+\label{sec:models}
+
+Throughout this paper, $\Ftwo$ denotes the field of two elements and $K$ denotes a finite-dimensional $\Ftwo$-vector space (typically $K = \Ftwo^n$). We identify $\mathrm{Bool} = \{\mathrm{false}, \mathrm{true}\}$ with $\Ftwo = \{0, 1\}$ via $\mathrm{true} \leftrightarrow 1$ and $\mathrm{false} \leftrightarrow 0$.
+
+\subsection{Formula and Circuit Definitions}
+
+\begin{definition}[Shared-Variable Multiplicative Formula]
+\label{def:shared-formula}
+A \emph{shared-variable multiplicative formula} $F$ over $K$ is a binary tree built from affine leaves $\mathrm{aff}(L, c)$ ($L : K \to \Ftwo$ linear, $c \in \Ftwo$, evaluating to $L(x) + c$, size $0$), free XOR nodes $\mathrm{xor}(F_1, F_2)$ (evaluating to $F_1(x) + F_2(x)$, size $|F_1| + |F_2|$), and AND nodes $\mathrm{mul}(F_1, F_2)$ (evaluating to $F_1(x) \cdot F_2(x)$, size $|F_1| + |F_2| + 1$). The \emph{multiplicative formula complexity} $\Land(f)$ of $f : K \to \Ftwo$ is the minimum of $|F|$ over all formulas computing $f$.
+\end{definition}
+
+\begin{definition}[Textbook $\Btwo\text{-Formula} \circ \oplus$]
+\label{def:b2-xor}
+A \emph{$\Btwo\text{-Formula} \circ \oplus$} over $K$ is a binary tree $G$ with arbitrary affine leaves $\mathrm{aff}(L, c)$ and internal gates labeled by arbitrary binary connectives $b : \mathrm{Bool} \times \mathrm{Bool} \to \mathrm{Bool}$ from the $16$-element basis $\Btwo$. Over $\Ftwo$, every $b \in \Btwo$ has a unique algebraic normal form
+\begin{equation}
+\label{eq:b2-anf}
+b(x, y) = c_0(b) + c_1(b) x + c_2(b) y + c_3(b) xy,
+\end{equation}
+with $c_0 = b(0,0)$, $c_1 = b(1,0) + c_0$, $c_2 = b(0,1) + c_0$, and $c_3 = b(1,1) + b(1,0) + b(0,1) + b(0,0)$. Call $b$ \emph{multiplicative} if $c_3(b) = 1$ and \emph{affine} if $c_3(b) = 0$. We measure $G$ by $\mathrm{multSize}(G)$ (number of multiplicative gates), $\mathrm{gateSize}(G)$ (total internal gates), and $\mathrm{leafSize}(G) = \mathrm{gateSize}(G) + 1$ (number of affine leaves).
+\end{definition}
+
+\begin{definition}[Multiplicative Circuit and Fan-Out-1 Restriction]
+\label{def:and-xor-circuit}
+An \emph{$\{\wedge, \oplus, 1\}$-circuit} (or \emph{multiplicative DAG}) $C$ of size $s$ over $K$ specifies affine forms $L_x^{(i)}, R_x^{(i)} : K \to \Ftwo$, constants $L_c^{(i)}, R_c^{(i)} \in \Ftwo$, strictly lower-triangular wiring matrices $L_p, R_p \in \Ftwo^{s \times s}$ ($L_p(i, j) = R_p(i, j) = 0$ for $j \ge i$), and output $(O_x, O_p, O_c)$. Gate $i \in \{0, \dots, s-1\}$ evaluates to
+\[
+g_i(x) = \Bigl(L_x^{(i)}(x) + \sum_{j < i} L_p(i,j) g_j(x) + L_c^{(i)}\Bigr)
+\Bigl(R_x^{(i)}(x) + \sum_{j < i} R_p(i,j) g_j(x) + R_c^{(i)}\Bigr),
+\]
+and the circuit outputs $C(x) = O_x(x) + \sum_{i=0}^{s-1} O_p(i) g_i(x) + O_c$. The \emph{fan-out} of gate $j$ is $\mathrm{fanOut}_C(j) = |\{i : L_p(i,j) \ne 0\}| + |\{i : R_p(i,j) \ne 0\}| + \mathbf{1}[O_p(j) \ne 0]$. Call $C$ \emph{fan-out-1} if $\mathrm{fanOut}_C(j) \le 1$ for all $j$. The multiplicative complexity $\Cand(f)$ is the minimum size $s$ of an unrestricted circuit computing $f$. The multiplicative depth is at most $D$ if some numbering $\mathrm{depth} : \{0, \dots, s-1\} \to \{1, \dots, D\}$ obeys $\mathrm{depth}(j) + 1 \le \mathrm{depth}(i)$ whenever $L_p(i,j) \ne 0$ or $R_p(i,j) \ne 0$.
+\end{definition}
+
+\subsection{Three-Way Model Equivalence}
+
+We now show that Definitions~\ref{def:shared-formula}, \ref{def:b2-xor}, and the fan-out-1 restriction of Definition~\ref{def:and-xor-circuit} define the exact same complexity class.
+
+\begin{proposition}[Equivalence of $\Btwo\text{-Formula} \circ \oplus$ and Multiplicative Formulas]
+\label{prop:b2-equiv}
+For every Boolean function $f : K \to \Ftwo$:
+\begin{enumerate}[leftmargin=2em]
+\item Every $\Btwo\text{-Formula} \circ \oplus$ formula $G$ computing $f$ compiles to a shared-variable multiplicative formula $F$ computing $f$ with
+\[
+|F| \le \mathrm{multSize}(G) \le \mathrm{gateSize}(G) = \mathrm{leafSize}(G) - 1,
+\]
+with equality $|F| = \mathrm{multSize}(G)$ whenever all internal gates of $G$ lie in $\{\wedge, \oplus\}$.
+\item Conversely, every shared-variable multiplicative formula $F$ computing $f$ compiles to an $\{\wedge, \oplus\}$-only $\Btwo\text{-Formula} \circ \oplus$ $G$ computing $f$ with
+\[
+\mathrm{multSize}(G) = |F|, \qquad \mathrm{gateSize}(G) \le 2|F|, \qquad \mathrm{leafSize}(G) \le 2|F| + 1.
+\]
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For part (1), we compile $G$ bottom-up using the ANF identity~\eqref{eq:b2-anf}. At an affine leaf, $\mathrm{aff}(L, c)$ maps to itself with size $0$. At an internal gate $b(G_1, G_2)$, let $S_1, S_2$ be the compiled multiplicative formulas for $G_1, G_2$ and write $c_0, c_1, c_2, c_3$ for the ANF coefficients of $b$. If $c_3 = 1$, then in characteristic $2$,
+\[
+c_0 + c_1 x + c_2 y + xy = (c_0 + c_1 c_2) + (x + c_2)(y + c_1),
+\]
+so $b(G_1, G_2)$ compiles to $\mathrm{xor}(\mathrm{aff}(0, c_0 + c_1 c_2),\, \mathrm{mul}(\mathrm{xor}(S_1, \mathrm{aff}(0, c_2)),\, \mathrm{xor}(S_2, \mathrm{aff}(0, c_1))))$, which has size $|S_1| + |S_2| + 1$. If $c_3 = 0$, then $b(x, y) = c_0 + c_1 x + c_2 y$ compiles using at most two $\mathrm{xor}$ nodes and zero $\mathrm{mul}$ nodes (dropping any sub-formula whose coefficient is $0$), which has size at most $|S_1| + |S_2|$. Induction gives $|F| \le \mathrm{multSize}(G)$, and clearly $\mathrm{multSize}(G) \le \mathrm{gateSize}(G) = \mathrm{leafSize}(G) - 1$.
+
+For part (2), we prove the claim by strong induction on $s = |F|$. Flatten the top-level XOR tree of $F$ into a single affine form $(L, c)$ plus a list of AND-rooted pairs $(A_1, B_1), \dots, (A_t, B_t)$ such that $F(x) = L(x) + c + \sum_{r=1}^t A_r(x) B_r(x)$ and $\sum_{r=1}^t (|A_r| + |B_r| + 1) = s$. If $t = 0$, then $s = 0$ and $G = \mathrm{aff}(L, c)$ has $\mathrm{multSize} = 0$, $\mathrm{gateSize} = 0$, and $\mathrm{leafSize} = 1$. If $t \ge 1$, then every $A_r$ and $B_r$ has size strictly below $s$. By the induction hypothesis, each $A_r$ and $B_r$ compiles to $\{\wedge, \oplus\}$-only formulas $G_{A_r}, G_{B_r}$ with $\mathrm{multSize}(G_{A_r}) = |A_r|$, $\mathrm{multSize}(G_{B_r}) = |B_r|$, $\mathrm{leafSize}(G_{A_r}) \le 2|A_r| + 1$, and $\mathrm{leafSize}(G_{B_r}) \le 2|B_r| + 1$. Setting $P_r = \mathrm{and}(G_{A_r}, G_{B_r})$ gives $\mathrm{multSize}(P_r) = |A_r| + |B_r| + 1$ and
+\[
+\mathrm{leafSize}(P_r) = \mathrm{leafSize}(G_{A_r}) + \mathrm{leafSize}(G_{B_r}) \le 2(|A_r| + |B_r| + 1).
+\]
+Combining $P_1, \dots, P_t$ with $t - 1$ binary XOR gates produces a formula $S$ with $\mathrm{multSize}(S) = s$ and $\mathrm{leafSize}(S) \le 2s$. Finally, $G = \mathrm{xor}(\mathrm{aff}(L, c), S)$ computes $F$ with $\mathrm{multSize}(G) = s$, $\mathrm{leafSize}(G) = 1 + \mathrm{leafSize}(S) \le 2s + 1$, and $\mathrm{gateSize}(G) = \mathrm{leafSize}(G) - 1 \le 2s$.
+\end{proof}
+
+\begin{proposition}[Equivalence with Fan-Out-1 Multiplicative Circuits]
+\label{prop:fanout1-equiv}
+For every Boolean function $f : K \to \Ftwo$ and every $s \in \N$, there exists a shared-variable multiplicative formula $F$ computing $f$ with $|F| \le s$ if and only if there exists a fan-out-1 $\{\wedge, \oplus, 1\}$-circuit $C$ of size $s$ computing $f$.
+\end{proposition}
+
+\begin{proof}
+In the forward direction, structural induction on $F$ builds a fan-out-1 circuit of exact size $|F|$: an affine leaf becomes a $0$-gate circuit, $\mathrm{xor}(F_1, F_2)$ takes the disjoint union of the two circuits and adds their output wires, and $\mathrm{mul}(F_1, F_2)$ takes the disjoint union plus one new top gate whose left and right input wires inherit the old output wires of $C_1$ and $C_2$, while the new output reads only the top gate. Every gate's fan-out is preserved identically.
+
+In the reverse direction, given any circuit $C$ of size $s$, unfold each gate $i$ recursively into a multiplicative formula $U_i$ and the output into $U_{\mathrm{out}}$. Let $\mathrm{sz}_i = |U_i|$, let $o_j = \mathbf{1}[O_p(j) \ne 0]$, and let $M_{i,j} = \mathbf{1}[L_p(i,j) \ne 0] + \mathbf{1}[R_p(i,j) \ne 0]$ (strictly lower-triangular). Define the path count $u_j$ from gate $j$ to the output by downward recursion $u_j = o_j + \sum_i M_{i,j} u_i$. Since $\mathrm{sz}_i = 1 + \sum_j M_{i,j} \mathrm{sz}_j$, summing $u_i \mathrm{sz}_i$ in two ways gives
+\[
+\sum_{i=0}^{s-1} u_i + \sum_{i,j} M_{i,j} u_i \mathrm{sz}_j
+= \sum_{i=0}^{s-1} u_i \mathrm{sz}_i
+= \sum_{j=0}^{s-1} o_j \mathrm{sz}_j + \sum_{j,i} M_{i,j} u_i \mathrm{sz}_j.
+\]
+Canceling the double sum yields $|U_{\mathrm{out}}| = \sum_j o_j \mathrm{sz}_j = \sum_j u_j$. When $\mathrm{fanOut}_C(j) = o_j + \sum_i M_{i,j} \le 1$ for every $j$, downward induction immediately gives $u_j \le 1$ for every $j$, hence $|U_{\mathrm{out}}| \le s$.
+\end{proof}
+
+\subsection{Exact Linear Upper Bounds for Inner Product and Elementary Symmetric DAGs}
+
+\begin{proposition}[Linear Multiplicative Formula for Inner Product]
+\label{prop:ip-ub}
+For every $m \in \N$, the inner product function $\IP_{2m}(z) = \bigoplus_{i=0}^{m-1} z_{2i} z_{2i+1}$ on $n = 2m$ variables satisfies $\Land(\IP_{2m}) \le m = n/2$. For $m \ge 1$, there is an explicit $\Btwo\text{-Formula} \circ \oplus$ computing $\IP_{2m}$ with $\mathrm{multSize} = m$, $\mathrm{gateSize} = 2m - 1$, and $\mathrm{leafSize} = 2m$.
+\end{proposition}
+
+\begin{proof}
+For $m = 0$, the constant leaf $\mathrm{aff}(0, 0)$ computes $\IP_0 \equiv 0$ with $0$ gates. For $m \ge 1$, form the $m$ binary AND gates $z_{2i} \wedge z_{2i+1}$ (each using $2$ coordinate-projection leaves and $1$ AND gate) and combine them with $m - 1$ binary XOR gates. The resulting formula computes $\IP_{2m}$ identically with $m$ multiplicative gates, $2m - 1$ total binary gates, and $2m$ leaves.
+\end{proof}
+
+By contrast, Tal~\cite{Tal2017} proved that $\IP_{2m}$ requires $\Omega(m^2 / \log^2 m)$ leaves in $\Utwo\text{-Formula} \circ \oplus$. Allowing free internal XOR gates therefore reduces the complexity of $\IP_{2m}$ from nearly quadratic to linear.
+
+On the other hand, we show that the elementary symmetric polynomial of power-of-two degree $e_{2^k}$ has linear multiplicative circuit complexity $\Cand(e_{2^k}) \le n - 1$ at depth $k$, following the Hamming-weight compression method of Boyar, Peralta, and Pochuev~\cite{BPP2000}.
+
+\begin{proposition}[Linear-Size Depth-$k$ Multiplicative DAG for $e_{2^k}$]
+\label{prop:adder-tree}
+For every integer $n \ge 1$ and every $k \ge 1$, there exists an $\{\wedge, \oplus, 1\}$-DAG $C$ of size at most $n - 1$ AND gates and multiplicative depth at most $k$ computing $e_{2^k} : \Ftwo^n \to \Ftwo$ identically.
+\end{proposition}
+
+\begin{proof}
+For any $x \in \Ftwo^n$, let $w = |x| = \sum_{i=1}^n x_i \in \{0, \dots, n\}$ be the Hamming weight of $x$. By definition, $e_d(x) = \binom{w}{d} \bmod 2$. In the polynomial ring $\Ftwo[X]$, Freshman's dream yields $(1 + X)^{2^k} = 1 + X^{2^k}$. Writing $w = 2^k q + r$ with $0 \le r < 2^k$, we obtain
+\[
+(1 + X)^w = (1 + X^{2^k})^q (1 + X)^r = \sum_{j=0}^q \binom{q}{j} X^{j \cdot 2^k} (1 + X)^r.
+\]
+Since $\deg((1 + X)^r) \le r < 2^k$, the coefficient of $X^{2^k}$ receives a contribution only from $j = 1$ and equals $q \bmod 2$. Therefore $e_{2^k}(x) = \lfloor |x| / 2^k \rfloor \bmod 2$ is exactly the $k$-th binary bit of the Hamming weight of $x$.
+
+To compute this bit in an $\{\wedge, \oplus, 1\}$-DAG, observe that a full adder compresses three bits $(a, b, c)$ of weight $2^j$ into a sum bit $s = a \oplus b \oplus c$ of weight $2^j$ and a carry bit
+\[
+\mathrm{maj}(a, b, c) = a \oplus (a \oplus b)(a \oplus c)
+\]
+of weight $2^{j+1}$ using $1$ AND gate, since over $\Z$ we have $a + b + c = s + 2\,\mathrm{maj}(a, b, c)$. Similarly, a half adder compresses two bits $(a, b)$ of weight $2^j$ into $a \oplus b$ of weight $2^j$ and $a \cdot b$ of weight $2^{j+1}$ using $1$ AND gate.
+
+We construct the circuit column by column for $j = 0, 1, \dots, k - 1$, maintaining a multiset $W_j$ of active affine wires in column $j$ (initially $W_0 = \{x_1, \dots, x_n\}$) together with previously produced carry wires in higher columns. In column $j$, repeatedly replace triples of wires in $W_j$ by one sum wire in $W_j$ and one carry wire in $W_{j+1}$ using a full adder until $|W_j| \le 2$. If $|W_j| = 2$, apply one half adder to send a carry wire to $W_{j+1}$ and leave a single residual parity wire $r_j \in \{0, 1\}$ in column $j$. Once column $j$ finishes, we discard $r_j$ (which has weight $2^j$) and advance to column $j + 1$.
+
+Write $\Phi$ for the total number of active wires across columns $j, j+1, \dots, k$. Initially $\Phi = n$. Every full adder consumes $3$ active wires and produces $2$ active wires, decreasing $\Phi$ by $1$. The optional final half adder in column $j$ consumes $2$ active wires, discards its sum bit $r_j$, and produces $1$ carry wire in column $j + 1$, again decreasing $\Phi$ by $1$. Since a gate is created only when at least $2$ active wires exist (and leaves at least $1$ carry wire), $\Phi$ stays at least $1$ whenever any gate is created, so the total number of AND gates is at most $n - 1$. In addition, every wire placed into column $j$ has multiplicative depth at most $j$. At the end of column $k - 1$, the exact integer identity
+\[
+w = \sum_{j=0}^{k-1} r_j 2^j + 2^k \sum_{u \in W_k} u
+\]
+holds with $0 \le \sum_{j=0}^{k-1} r_j 2^j \le 2^k - 1$, so $\lfloor w / 2^k \rfloor = \sum_{u \in W_k} u$. Taking the free XOR of all wires in $W_k$ outputs $\lfloor w / 2^k \rfloor \bmod 2 = e_{2^k}(x)$ with at most $n - 1$ AND gates and multiplicative depth at most $k$.
+\end{proof}
+
+\section{Pure Binary Entropy Potential and Proof of \texorpdfstring{$\Land(e_{2^m}) = \Omega(n \sqrt{\log n})$}{L\textasciicircum(e\_\{2\textasciicircum m\}) = Omega(n sqrt(log n))}}
+\label{sec:main-proof}
+
+\subsection{Affine Degree-Codimension and the Pfaffian Lower Bound on \texorpdfstring{$e_{2m}$}{e\_\{2m\}}}
+\label{sec:pfaffian}
+
+For a finite-dimensional $\Ftwo$-vector space $V$ and a function $f : V \to \Ftwo$, we write $\deg_{\Ftwo}(f) \le d$ if $f$ is a finite sum over $\Ftwo$ of products of at most $d$ affine linear forms on $V$ (formalized in Lean 4 as \texttt{IsSumOfAffineProducts}). This coincides with the algebraic degree of the unique multilinear polynomial representing $f$ in any basis of $V$.
+
+\begin{definition}[Affine Degree-Codimension and Constant-Forcing Codimension]
+Let $f : V \to \Ftwo$ and $r \in \N$.
+\begin{itemize}[leftmargin=2em]
+\item We say $f$ has a \emph{degree-$< r$ restriction of codimension $c$} if there exist $a \in V$ and a subspace $W \le V$ with $\dim V \le \dim W + c$ such that $\deg_{\Ftwo}(w \mapsto f(a + w)) \le r - 1$. The \emph{affine degree-codimension} $\affcodim(f, r)$ is the minimum such $c \in \N$.
+\item For $b \in \Ftwo$, we say $f$ has a \emph{$b$-constant restriction of codimension $c$} if there exist $a \in V$ and $W \le V$ with $\dim V \le \dim W + c$ such that $f(a + w) = b$ for all $w \in W$. We write $\constcodim(f, b)$ for the minimum such $c$. Similarly, $f$ has an \emph{affine restriction of codimension $c$} if $w \mapsto f(a + w)$ is affine on $W$.
+\end{itemize}
+\end{definition}
+
+Notice that $\affcodim(f, r)$ is antitone in $r$ (if $r_1 \le r_2$, then $\affcodim(f, r_2) \le \affcodim(f, r_1)$). For any $f : V \to \Ftwo$ and directions $v_1, \dots, v_d \in V$, the iterated directional derivative
+\[
+\Delta_{v_1, \dots, v_d} f(x) := \sum_{S \subseteq \{1, \dots, d\}} f\!\Bigl(x + \sum_{r \in S} v_r\Bigr)
+\]
+vanishes identically whenever $\deg_{\Ftwo}(f) < d$.
+
+For a $2m \times 2m$ alternating matrix $A = (a_{r,t})$ over $\Ftwo$ (meaning $a_{r,r} = 0$ and $a_{r,t} = a_{t,r}$), its mod-2 Pfaffian $\Pf(A) \in \Ftwo$ is defined recursively by $\Pf(\emptyset) = 1$ and
+\[
+\Pf(A) = \sum_{s=2}^{2m} a_{1,s} \, \Pf(A_{\setminus \{1, s\}}),
+\]
+where $A_{\setminus \{1, s\}}$ deletes rows and columns $1$ and $s$.
+
+\begin{lemma}[Mod-2 Pfaffian Derivative Identity]
+\label{lem:pfaffian-deriv}
+Let $n, m \in \N$, and let $v_1, \dots, v_{2m} \in \Ftwo^n$ lie in $\mathbf{1}^\perp$ (meaning $\sum_{i=1}^n v_r(i) = 0$ for every $r \in \{1, \dots, 2m\}$). Then for every $x \in \Ftwo^n$,
+\[
+\Delta_{v_1, \dots, v_{2m}} e_{2m}(x) = \Pf\bigl(\langle v_r, v_t \rangle\bigr)_{1 \le r, t \le 2m},
+\]
+where $\langle u, w \rangle = \sum_{i=1}^n u(i) w(i)$ is the standard dot product over $\Ftwo$.
+\end{lemma}
+
+\begin{proof}
+Expanding $e_d(x + v_1) + e_d(x)$ recursively over $d$ steps shows that for any $d \in \N$ and any vectors $v_1, \dots, v_d \in \Ftwo^n$, the $d$-th directional derivative of $e_d$ is independent of $x$ and equals the injective product sum
+\[
+\Delta_{v_1, \dots, v_d} e_d(x) = I_d(v_1, \dots, v_d) := \sum_{\substack{\pi : \{1, \dots, d\} \to \{1, \dots, n\} \\ \pi \text{ injective}}} \prod_{r=1}^d v_r(\pi(r)).
+\]
+We prove $I_{2m}(v_1, \dots, v_{2m}) = \Pf(\langle v_r, v_t \rangle)$ by induction on $m$. The base case $m = 0$ gives $1 = 1$. For $m \ge 1$, fix an injective map $\pi' : \{2, \dots, 2m\} \to \{1, \dots, n\}$. Since $\sum_{i=1}^n v_1(i) = 0$ in characteristic $2$,
+\[
+\sum_{i \notin \mathrm{im}(\pi')} v_1(i) = \sum_{i=1}^n v_1(i) + \sum_{s=2}^{2m} v_1(\pi'(s)) = \sum_{s=2}^{2m} v_1(\pi'(s)).
+\]
+Substituting this into $I_{2m}$ and swapping the order of summation gives
+\[
+I_{2m}(v_1, \dots, v_{2m}) = \sum_{s=2}^{2m} \sum_{\pi'' \text{ inj on } [2m] \setminus \{1, s\}} \Bigl(\sum_{i \notin \mathrm{im}(\pi'')} v_1(i) v_s(i)\Bigr) \prod_{t \notin \{1, s\}} v_t(\pi''(t)).
+\]
+For each $s$ and $\pi''$, write $\sum_{i \notin \mathrm{im}(\pi'')} v_1(i) v_s(i) = \langle v_1, v_s \rangle + \sum_{t \notin \{1, s\}} v_1(\pi''(t)) v_s(\pi''(t))$. In the resulting double sum over distinct ordered pairs $(s, t)$ from $\{2, \dots, 2m\}$, the term with $v_1(\pi''(t)) v_s(\pi''(t)) v_t(\pi''(t))$ is completely symmetric in $s$ and $t$ (after relabeling the remaining injective coordinates), so every pair $(s, t)$ cancels identically with $(t, s)$ modulo $2$. Only the $\langle v_1, v_s \rangle$ terms survive, yielding
+\[
+I_{2m}(v_1, \dots, v_{2m}) = \sum_{s=2}^{2m} \langle v_1, v_s \rangle \, I_{2m-2}\bigl((v_t)_{t \notin \{1, s\}}\bigr) = \Pf\bigl(\langle v_r, v_t \rangle\bigr)
+\]
+by the induction hypothesis.
+\end{proof}
+
+\begin{theorem}[Pfaffian-Dickson Codimension Lower Bound for $e_{2m}$]
+\label{thm:pfaffian-codim}
+For every $n, m \in \N$ with $1 \le m$ and $2m \le n$,
+\[
+n - 2m \le 2 \cdot \affcodim(e_{2m}, 2m).
+\]
+\end{theorem}
+
+\begin{proof}
+Set $c = \affcodim(e_{2m}, 2m)$, and pick an affine subspace $a + V \subseteq \Ftwo^n$ with $\dim V \ge n - c$ such that $\deg_{\Ftwo}(e_{2m}|_{a+V}) \le 2m - 1$. Let $V_0 = V \cap \mathbf{1}^\perp$, so $\dim V_0 \ge \dim V - 1 \ge n - c - 1$. For every $x \in V_0$, we have $\langle x, x \rangle = \sum_{i=1}^n x_i^2 = \sum_{i=1}^n x_i = 0$, so the restriction of $\langle \cdot, \cdot \rangle$ to $V_0$ is an alternating bilinear form.
+
+By induction on $\dim V_0$ (the Dickson-Darboux symplectic normal form), we extract pairs $(u_1, w_1), \dots, (u_r, w_r) \in V_0$ satisfying $\langle u_a, u_b \rangle = \langle w_a, w_b \rangle = 0$ and $\langle u_a, w_b \rangle = \delta_{a,b}$, such that
+\[
+2r + \dim(V_0 \cap V_0^\perp) = \dim V_0.
+\]
+Indeed, if $V_0$ is not totally isotropic, choose $u_1, w_1 \in V_0$ with $\langle u_1, w_1 \rangle = 1$, split $V_0 = \mathrm{span}(u_1, w_1) \oplus (V_0 \cap \{u_1, w_1\}^\perp)$ via $x \mapsto x + \langle w_1, x \rangle u_1 + \langle u_1, x \rangle w_1$, and recurse on the orthogonal summand, which has the exact same radical $V_0 \cap V_0^\perp$.
+
+Since $\dim(V_0 \cap V_0^\perp) \le \dim V_0^\perp = n - \dim V_0$, we have
+\[
+2r = \dim V_0 - \dim(V_0 \cap V_0^\perp) \ge 2 \dim V_0 - n \ge n - 2c - 2.
+\]
+Suppose for contradiction that $r \ge m$. Set $(v_1, \dots, v_{2m}) = (u_1, w_1, \dots, u_m, w_m) \subseteq V_0 \subseteq V$. On the one hand, since $\deg_{\Ftwo}(e_{2m}|_{a+V}) < 2m$ and every $v_t \in V$, we have $\Delta_{v_1, \dots, v_{2m}} e_{2m}(a) = 0$. On the other hand, by Lemma~\ref{lem:pfaffian-deriv}, $\Delta_{v_1, \dots, v_{2m}} e_{2m}(a) = \Pf(J_{2m}) = 1$, where $J_{2m}$ is block-diagonal with $m$ copies of $\bigl(\begin{smallmatrix}0&1\\1&0\end{smallmatrix}\bigr)$, a contradiction. Hence $r \le m - 1$, so $2(m - 1) \ge n - 2c - 2$, which rearranges to $n - 2m \le 2c$.
+\end{proof}
+
+\subsection{Universal Witness Bounds and Gibbs Binary Entropy Lemmas}
+\label{sec:gibbs}
+
+We start with two elementary facts: a universal witness bound on constant forcing and a four-line Gibbs inequality on the binary Shannon entropy $H_2(p) = -p \log_2 p - (1-p)\log_2(1-p)$ (with $H_2(0) = H_2(1) = 0$).
+
+\begin{lemma}[Universal Witness Lemma]
+\label{lem:witness}
+For every shared-variable multiplicative formula $F$ over $V$ and every $b \in \Ftwo$ such that $\exists p \in V$ with $F(p) = b$, we have $\constcodim(F, b) \le |F| + 1$. Also, for any point $p \in V$, there exists a subspace $W \le V$ of codimension at most $|F|$ on which $w \mapsto F(p + w)$ is affine.
+\end{lemma}
+
+\begin{proof}
+We prove the second statement by structural induction on $F$, from which the first follows immediately by intersecting $W$ with the kernel of the resulting linear part (at most $+1$ codimension). If $F = \mathrm{aff}(L, c)$, take $W = V$ (codimension $0$). If $F = \mathrm{xor}(F_1, F_2)$, intersect the subspaces $W_1, W_2$ for $F_1, F_2$ at $p$ (codimension at most $|F_1| + |F_2|$). If $F = \mathrm{mul}(F_1, F_2)$, first linearize both $F_1$ and $F_2$ on $W_1 \cap W_2$ (codimension at most $|F_1| + |F_2|$) so $F_1(p + w) = L_1(w) + c_1$ and $F_2(p + w) = L_2(w) + c_2$, then intersect with $\ker(L_1)$ (costing $+1$ codimension), making $F_1(p+w) = c_1$ constant and hence $F(p+w) = c_1 L_2(w) + c_1 c_2$ affine on a subspace of codimension at most $|F_1| + |F_2| + 1 = |F|$.
+\end{proof}
+
+\begin{lemma}[Gibbs Binary Entropy Bounds: $25 < 32$ and $3600 < 3751$]
+\label{lem:gibbs}
+For every $p \in [0, 1]$ and every $q \in (0, 1)$,
+\begin{equation}
+\label{eq:gibbs-generic}
+H_2(p) \le p \log_2(1/q) + (1 - p) \log_2(1/(1 - q)).
+\end{equation}
+In particular:
+\begin{enumerate}[leftmargin=2em]
+\item \textup{(Ideal $25 < 32$ bound, $q = 4/5$.)} For every $p \in [0, 1]$,
+\[
+(1 - p) + \frac{1}{4}\bigl(1 - 2 H_2(p)\bigr) \ge \frac{1}{4} \log_2 \frac{32}{25} > 0.
+\]
+\item \textup{(Floor-rounding refinement $3600 < 3751$, $q = 11/15$.)} For every $p \in [0, 1]$,
+\[
+(1 - p) + \frac{1}{4}\!\left(p \log_2 \frac{31}{16} - 2 H_2(p)\right) \ge \frac{1}{4} \log_2 \frac{3751}{3600} > \frac{1}{100}.
+\]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Inequality~\eqref{eq:gibbs-generic} is trivial at $p \in \{0, 1\}$. For $p \in (0, 1)$, applying $\ln t \le t - 1$ to $t = q/p$ and $t = (1-q)/(1-p)$ gives
+\[
+p \ln\frac{q}{p} + (1 - p) \ln\frac{1 - q}{1 - p} \le p\Bigl(\frac{q}{p} - 1\Bigr) + (1 - p)\Bigl(\frac{1 - q}{1 - p} - 1\Bigr) = 0,
+\]
+and dividing by $\ln 2 > 0$ yields~\eqref{eq:gibbs-generic}.
+
+For part (1), set $q = 4/5$ in~\eqref{eq:gibbs-generic}. Since $\log_2(5/4) = \log_2 5 - 2$, we get $H_2(p) \le \log_2 5 - 2p$, so
+\[
+(1 - p) + \frac{1}{4}\bigl(1 - 2 H_2(p)\bigr) \ge (1 - p) + \frac{1}{4}(1 - 2\log_2 5 + 4p) = \frac{1}{4}(5 - 2\log_2 5) = \frac{1}{4}\log_2\frac{32}{25} > 0.
+\]
+
+For part (2), set $q = 11/15$ in~\eqref{eq:gibbs-generic}, so $H_2(p) \le p \log_2(15/11) + (1 - p)\log_2(15/4)$. Thus
+\begin{align*}
+(1 - p) + \frac{1}{4}\!\left(p \log_2\frac{31}{16} - 2 H_2(p)\right)
+&\ge p\!\left(\frac{1}{4}\log_2\frac{31}{16} - \frac{1}{2}\log_2\frac{15}{11}\right)
++ (1 - p)\!\left(1 - \frac{1}{2}\log_2\frac{15}{4}\right).
+\end{align*}
+The coefficient of $p$ equals $\frac{1}{4}\log_2\bigl(\frac{31}{16} \cdot \frac{121}{225}\bigr) = \frac{1}{4}\log_2\frac{3751}{3600}$. The coefficient of $(1 - p)$ equals $\frac{1}{2}\log_2\frac{16}{15} = \frac{1}{4}\log_2\frac{256}{225} = \frac{1}{4}\log_2\frac{4096}{3600} > \frac{1}{4}\log_2\frac{3751}{3600}$. Hence the convex combination is at least $\frac{1}{4}\log_2\frac{3751}{3600}$. Finally, using $\ln(3600/3751) \le 3600/3751 - 1 = -151/3751$ and $\ln 2 \le 1$, we have $\frac{1}{4}\log_2(3751/3600) \ge \frac{151}{4 \cdot 3751} = \frac{151}{15004} > \frac{1}{100}$.
+\end{proof}
+
+\subsection{Pure Binary Entropy Potential and Constant-Forcing Theorem A}
+\label{sec:potential}
+
+We now define the Pure Binary Entropy Potential $\entpen$ and the structural degree-budget bad-gate counter $\degbad$.
+
+\begin{definition}[Pure Binary Entropy Penalty]
+For $k_{\mathrm{eff}}, u \in \R$, define
+\[
+\entpen(k_{\mathrm{eff}}, u) :=
+\begin{cases}
+0 & \text{if } u \le 0, \\
+\frac{1}{4}\, u \max\!\bigl(0,\; k_{\mathrm{eff}} + 2 \log_2(u/2)\bigr) & \text{if } u > 0.
+\end{cases}
+\]
+\end{definition}
+
+\begin{lemma}[Basic Properties of $\entpen$]
+\label{lem:entpen-props}
+For all $k_{\mathrm{eff}} \in \R$ and $u, u_1, u_2 \ge 0$:
+\begin{enumerate}[leftmargin=2em]
+\item \textup{(Monotonicity and boundary values.)} $\entpen(k_{\mathrm{eff}}, u) \ge 0$, $\entpen(k_{\mathrm{eff}}, u)$ is nondecreasing in both $k_{\mathrm{eff}}$ and $u$, $\entpen(k_{\mathrm{eff}}, u) = 0$ if $k_{\mathrm{eff}} \le 0$ and $u \le 2$, and $\entpen(k_{\mathrm{eff}}, u) \le \frac{1}{4} u k_{\mathrm{eff}}$ for $k_{\mathrm{eff}} \ge 0$ and $0 \le u \le 2$.
+\item \textup{(Convexity in $u$.)} For every $\lambda \in [0, 1]$,
+\[
+\entpen\bigl(k_{\mathrm{eff}}, \lambda u_1 + (1 - \lambda) u_2\bigr) \le \lambda \entpen(k_{\mathrm{eff}}, u_1) + (1 - \lambda) \entpen(k_{\mathrm{eff}}, u_2).
+\]
+\item \textup{(Rate inversion.)} For every $k \ge 1$ and $u \ge 0$, if $\entpen(k, u) + u \le 2$, then $u \le 9 / k$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part (1) is immediate from monotonicity of $t \mapsto t$ and $t \mapsto \log_2(t/2)$ on $(0, \infty)$, together with $\log_2(u/2) \le 0$ for $0 < u \le 2$.
+
+For part (2), let $w = \lambda u_1 + (1 - \lambda) u_2$. The only nontrivial case is $\lambda \in (0, 1)$, $u_1, u_2 > 0$, and $k_{\mathrm{eff}} + 2 \log_2(w/2) > 0$. Set $p = \lambda u_1 / w \in (0, 1)$, so $1 - p = (1 - \lambda) u_2 / w$. Because $u_1 / w = p / \lambda$ and $u_2 / w = (1 - p)/(1 - \lambda)$, we have
+\begin{multline*}
+\lambda \cdot \frac{u_1}{4}\bigl(k_{\mathrm{eff}} + 2\log_2(u_1/2)\bigr)
++ (1 - \lambda) \cdot \frac{u_2}{4}\bigl(k_{\mathrm{eff}} + 2\log_2(u_2/2)\bigr)
+- \frac{w}{4}\bigl(k_{\mathrm{eff}} + 2\log_2(w/2)\bigr) \\
+= \frac{w}{2}\, D_{\mathrm{KL}}\bigl((p, 1-p) \,\|\, (\lambda, 1-\lambda)\bigr) \ge 0,
+\end{multline*}
+where nonnegativity of binary KL divergence follows from $\ln t \le t - 1$. Replacing each linear factor by $\max(0, \cdot)$ only increases the right-hand side.
+
+For part (3), suppose for contradiction that $u > 9/k$. If $k \le 9/2$, then $u > 2$, contradicting $\entpen(k, u) + u \le 2$ since $\entpen \ge 0$. If $9/2 < k < 5$, then $u > 9/5$, so $\entpen(k, u) \ge \entpen(9/2, 9/5) \ge \frac{1}{4} \cdot \frac{9}{5} \cdot (\frac{9}{2} + 2 \log_2(9/10))$. Since $(9/10)^3 = 729/1000 > 1/2$, we have $\log_2(9/10) > -1/3$, giving $\entpen(k, u) + u > \frac{9}{20} \cdot \frac{23}{6} + \frac{9}{5} = \frac{141}{40} > 2$. Finally, if $k \ge 5$, note that $\ln 2 \in (1/2, 1)$ (since $\ln(1/2) = \ln(3/4) + \ln(2/3) \le -7/12 < -1/2$ and $\ln 2 = \ln(4/3) + \ln(3/2) \le 5/6 < 1$) and $\ln(k/36) \le k/36 - 1$, whence
+\[
+\ln\frac{2k}{9} = 3 \ln 2 + \ln\frac{k}{36} \le 3\ln 2 + \frac{k}{36} - 1 < \Bigl(2 + \frac{k}{18}\Bigr)\ln 2,
+\]
+since $(k/36)(2\ln 2 - 1) + (1 - \ln 2) > 0$. Thus $\log_2(9/(2k)) > -(2 + k/18)$, which yields
+\[
+\entpen(k, u) + u \ge \entpen(k, 9/k) + \frac{9}{k} > \frac{1}{4} \cdot \frac{9}{k}\!\left(k - 4 - \frac{k}{9}\right) + \frac{9}{k} = 2,
+\]
+a contradiction.
+\end{proof}
+
+We now state the two core analytic contraction lemmas for $\entpen$ at a balanced AND gate.
+
+\begin{lemma}[Regime-1 and Regime-2 Contraction for $\entpen$]
+\label{lem:entpen-contraction}
+Let $k_{\mathrm{eff}} \ge 0$, $0 < x < 1/2$, $y > 0$, $z \ge 0$ with $x + y + z = 1$ and $z \le 2^{-(k_{\mathrm{eff}} + 8)}$. Assume $k_A \ge k_{\mathrm{eff}} + \log_2(\frac{31}{32} x)$ and $k_B \ge k_{\mathrm{eff}} + \log_2 y$.
+\begin{enumerate}[leftmargin=2em]
+\item \textup{(Regime 1: single-branch kill.)} For every $u \in [0, 2]$,
+\[
+\entpen(k_{\mathrm{eff}}, x u + z) \le x \cdot \entpen(k_A, u).
+\]
+\item \textup{(Regime 2: two-branch Gibbs contraction.)} For every $v, t \in [0, 2]$,
+\[
+\entpen(k_{\mathrm{eff}}, x v + y t + 2z) \le x \cdot \entpen(k_A, v) + y \cdot \entpen(k_B, t) + y t.
+\]
+\item \textup{(Regime-2 pair closure.)} Let $0 \le v_A \le u_A$ and $u_B, v_B \ge 0$ satisfy $\entpen(k_A, v_A) + u_A \le 2$ and $\entpen(k_B, \min(u_B, v_B)) + \max(u_B, v_B) \le 2$. Setting $a = \min(x u_A + z,\, x v_A + y u_B + z)$ and $b = x v_A + y v_B + z$, we have
+\[
+\entpen\bigl(k_{\mathrm{eff}}, \min(a, b)\bigr) + \max(a, b) \le 2.
+\]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We first note an elementary bound used for the $z$-perturbation in both regimes: for every $t \ge 0$, since $\ln 2 > 1/2$, we have $2^{t/2} = e^{(t/2)\ln 2} \ge 1 + t/4$, so $t + 3 \le 4 \cdot 2^{t/2}$, and therefore
+\begin{equation}
+\label{eq:z-decay}
+(t + 3) 2^{-t} \le 4 \cdot 2^{-t/2}.
+\end{equation}
+
+For part (1), set $w = x u + z$. If $w \le 0$ or $k_{\mathrm{eff}} + 2\log_2(w/2) \le 0$, then $\entpen(k_{\mathrm{eff}}, w) = 0$ and the inequality is trivial. Otherwise, $k_{\mathrm{eff}} + 2\log_2(w/2) > 0$ implies $w > 2 \cdot 2^{-k_{\mathrm{eff}}/2}$. Since $z \le \frac{1}{256} 2^{-k_{\mathrm{eff}}} \le \frac{1}{256} 2^{-k_{\mathrm{eff}}/2}$, we have $z < w/16$, so $x u > \frac{15}{16} w$ and $w / u < \frac{16}{15} x$. Also $w \le 2$ (as $x < 1/2$, $u \le 2$, $z \le 1/256$), so $k_{\mathrm{eff}} + 2\log_2(w/2) \le k_{\mathrm{eff}}$. Using $x < 1/2$,
+\[
+2\log_2\!\left(\frac{16}{15} x\right) - \log_2\!\left(\frac{31}{32} x\right)
+= \log_2\!\left(\frac{8192}{6975} x\right)
+\le \log_2\frac{4096}{6975} \le -\frac{1}{2},
+\]
+because $(4096/6975)^2 < 1/2$. Therefore
+\[
+k_{\mathrm{eff}} + 2\log_2(w/2) + \frac{1}{2} \le k_A + 2\log_2(u/2).
+\]
+By~\eqref{eq:z-decay}, $z k_{\mathrm{eff}} \le \frac{1}{256}(k_{\mathrm{eff}} + 3)2^{-k_{\mathrm{eff}}} \le \frac{1}{64} 2^{-k_{\mathrm{eff}}/2} < \frac{1}{128} w < \frac{1}{2} x u$. Hence
+\[
+w\bigl(k_{\mathrm{eff}} + 2\log_2(w/2)\bigr) = x u\bigl(k_{\mathrm{eff}} + 2\log_2(w/2)\bigr) + z\bigl(k_{\mathrm{eff}} + 2\log_2(w/2)\bigr) \le x u\bigl(k_A + 2\log_2(u/2)\bigr),
+\]
+and multiplying by $1/4$ gives $\entpen(k_{\mathrm{eff}}, w) \le x \, \entpen(k_A, u)$.
+
+For part (2), set $w_0 = x v + y t$ and $w = w_0 + 2z$. Again we may assume $w > 0$ and $k_{\mathrm{eff}} + 2\log_2(w/2) > 0$, which forces $w > 2 \cdot 2^{-k_{\mathrm{eff}}/2}$ and $w \le 2$. Since $2z \le \frac{1}{128} 2^{-k_{\mathrm{eff}}/2}$, we have $w_0 > \frac{7}{4} 2^{-k_{\mathrm{eff}}/2} > 0$. To separate the $z$-perturbation, note that $\log_2(w/2) - \log_2(w_0/2) = \log_2(1 + 2z/w_0) \le \frac{2z / w_0}{\ln 2} \le \frac{4z}{w_0}$, so
+\[
+\entpen(k_{\mathrm{eff}}, w) - \frac{1}{4} w_0 \bigl(k_{\mathrm{eff}} + 2\log_2(w_0/2)\bigr)
+\le \frac{1}{2} z (k_{\mathrm{eff}} + 4)
+\le \frac{1}{2} \cdot \frac{1}{256} \cdot \frac{4}{3} (k_{\mathrm{eff}} + 3) 2^{-k_{\mathrm{eff}}}
+\le \frac{1}{96} 2^{-k_{\mathrm{eff}}/2} \le \frac{1}{100} w_0.
+\]
+It remains to prove the pure $w_0$-core inequality
+\begin{equation}
+\label{eq:w0-core}
+\frac{1}{4} w_0 \bigl(k_{\mathrm{eff}} + 2\log_2(w_0/2)\bigr) + w_0 \cdot \frac{1}{4}\log_2\frac{3751}{3600}
+\le x \entpen(k_A, v) + y \entpen(k_B, t) + y t,
+\end{equation}
+since $\frac{1}{4}\log_2\frac{3751}{3600} > \frac{1}{100}$ by Lemma~\ref{lem:gibbs}(2). Set $p = x v / w_0 \in [0, 1]$ and $1 - p = y t / w_0$. The boundary cases $v = 0$ ($p = 0$) and $t = 0$ ($p = 1$) follow directly from $k_B \ge k_{\mathrm{eff}} + \log_2 y$ and $k_A \ge k_{\mathrm{eff}} + \log_2(\frac{31}{32} x)$. For $v, t > 0$, substituting $\log_2(v/2) = \log_2(w_0/2) + \log_2 p - \log_2 x$ and $\log_2(t/2) = \log_2(w_0/2) + \log_2(1-p) - \log_2 y$ gives the exact algebraic identity
+\begin{multline*}
+\frac{x v}{4}\Bigl(k_{\mathrm{eff}} + \log_2\bigl(\tfrac{31}{32} x\bigr) + 2\log_2(v/2)\Bigr)
++ \frac{y t}{4}\bigl(k_{\mathrm{eff}} + \log_2 y + 2\log_2(t/2)\bigr) + y t
+- \frac{w_0}{4}\bigl(k_{\mathrm{eff}} + 2\log_2(w_0/2)\bigr) \\
+= w_0 \!\left[(1 - p) + \frac{1}{4}\!\left(p\Bigl(\log_2\frac{31}{32} - \log_2 x\Bigr) + (1 - p)(-\log_2 y) - 2 H_2(p)\right)\right].
+\end{multline*}
+Since $x < 1/2$ and $y \le 1$, we have $\log_2(31/32) - \log_2 x \ge \log_2(31/16)$ and $-\log_2 y \ge 0$. Applying Lemma~\ref{lem:gibbs}(2) proves~\eqref{eq:w0-core} and hence part (2).
+
+For part (3), notice that $u_A, v_A, u_B, v_B \le 2$ from $\entpen \ge 0$. There are four order cases depending on whether $u_B \le v_B$ and whether $x u_A + z$ is smaller than the competing branch:
+\begin{itemize}[leftmargin=2em]
+\item If $u_B \le v_B$, then $a \le b$ and $b = 2 - x(2 - v_A) - y(2 - v_B) - z \le 2 - x \entpen(k_A, v_A) - y \entpen(k_B, u_B) - x(u_A - v_A)$. If $a = x v_A + y u_B + z$, then $y u_B \le x(u_A - v_A)$ and part (2) with $t = u_B$ yields $\entpen(k_{\mathrm{eff}}, a) + b \le 2$. Otherwise $a = x u_A + z < x v_A + y u_B + z$, so setting $t' = x(u_A - v_A)/y \in [0, u_B]$ writes $a = x v_A + y t' + z$ and $y t' = x(u_A - v_A)$. Part (2) with $t = t'$ and monotonicity $\entpen(k_B, t') \le \entpen(k_B, u_B)$ again yield $\entpen(k_{\mathrm{eff}}, a) + b \le 2$.
+\item If $v_B < u_B$, then $b \le x v_A + y u_B + z$. If $b \le x u_A + z$, then $b \le a \le x u_A + z \le 2 - x\entpen(k_A, v_A) - y\entpen(k_B, v_B) - y v_B$ (using $x + y + z = 1$ and $\entpen(k_B, v_B) + v_B \le 2$), so part (2) with $t = v_B$ gives $\entpen(k_{\mathrm{eff}}, b) + a \le 2$. Otherwise $x u_A + z < b$, so $a = x u_A + z < b$, and setting $t' = x(u_A - v_A)/y \in [0, v_B]$ writes $a = x v_A + y t' + z$ while $b \le 2 - x\entpen(k_A, v_A) - y\entpen(k_B, v_B) - y t'$. Part (2) with $t = t'$ and $\entpen(k_B, t') \le \entpen(k_B, v_B)$ give $\entpen(k_{\mathrm{eff}}, a) + b \le 2$. \qedhere
+\end{itemize}
+\end{proof}
+
+Next we define the structural bad-gate counter $\degbad$ and effective entropy level $\keff$.
+
+\begin{definition}[Proportional Degree-Budget Bad-Gate Counter $\degbad$]
+\label{def:degbad}
+Fix parameters $M_0, D_{\min} \in \N$ and $\theta_{\mathrm{open}} \in \Q_{>0}$. For any multiplicative formula $F$ and degree budget $D \in \N$, define $\degbad(F, D) \in \N$ recursively by:
+\begin{itemize}[leftmargin=2em]
+\item $\degbad(\mathrm{aff}(L, c), D) = 0$,
+\item $\degbad(\mathrm{xor}(F_1, F_2), D) = \degbad(F_1, D) + \degbad(F_2, D)$,
+\item for $F = \mathrm{mul}(A, B)$ with $s_A = |A|$, $s_B = |B|$, and $s = s_A + s_B + 1$:
+  \begin{enumerate}[label=(\alph*),leftmargin=2em]
+  \item if $s < M_0$, then $\degbad(F, D) = s$,
+  \item else if $\min(s_A, s_B) + 1 \le \theta_{\mathrm{open}} s$, then $\degbad(F, D)$ recurses on the larger child with unchanged budget $D$,
+  \item else if $D \le D_{\min}$, then $\degbad(F, D) = 0$,
+  \item else set $D_{\mathrm{sm}} = \lfloor \min(s_A, s_B) \cdot D / s \rfloor$ and $D_{\mathrm{lg}} = D - D_{\mathrm{sm}}$, and sum $\degbad$ on the smaller child with budget $D_{\mathrm{sm}}$ and the larger child with budget $D_{\mathrm{lg}}$.
+  \end{enumerate}
+\end{itemize}
+Define the effective binary entropy level $\keff(D_{\min}, D) := \max\bigl(0, \log_2(D / D_{\min})\bigr)$ (with $0$ for $D \le D_{\min}$).
+\end{definition}
+
+Observe that $\degbad(F, D)$ is purely structural: it depends only on the tree of sizes $|G|$ and is completely invariant under affine subspace restriction $F \mapsto F|_{a+W}$. Also $\degbad(F, D) \le |F|$, with equality whenever $|F| < M_0$.
+
+\begin{theorem}[Pure Binary Entropy Invariant and Constant-Forcing Theorem A]
+\label{thm:theorem-A}
+Let $K \ge 1$, $D_{\min} \ge 64$, and $\theta_{\mathrm{open}} \in \Q_{>0}$ satisfy
+\[
+\theta_{\mathrm{open}} K \le 3, \qquad \theta_{\mathrm{open}} D_{\min} \ge 64, \qquad \theta_{\mathrm{open}} \cdot 2^{K+8} \ge 2,
+\]
+and set $M_0 = 2^{K+8}$. Then:
+\begin{enumerate}[leftmargin=2em]
+\item \textup{(Structural invariant.)} For every $D \le D_{\min} 2^K$ and every non-affine multiplicative formula $F$ over a finite-dimensional $\Ftwo$-vector space $V$, there exist $c_{\mathrm{aff}}, c_0, c_1 \in \N$ and $u_0, u_1 \ge 0$ such that $F$ has an affine restriction of codimension $c_{\mathrm{aff}}$, $b$-constant restrictions of codimension $c_b$ for $b \in \{0, 1\}$,
+\begin{align*}
+c_{\mathrm{aff}} &\le \min(u_0, u_1) |F| + \degbad(F, D), \\
+c_b &\le u_b |F| + \degbad(F, D) + 1 \qquad (b \in \{0, 1\}),
+\end{align*}
+and
+\begin{equation}
+\label{eq:entpen-invariant}
+\entpen\bigl(\keff(D_{\min}, D),\, \min(u_0, u_1)\bigr) + \max(u_0, u_1) \le 2.
+\end{equation}
+\item \textup{(Constant-Forcing Theorem A.)} Taking $D = D_{\min} 2^K$, every multiplicative formula $F$ over $V$ admits $b \in \Ftwo$ and $c \in \N$ such that $F$ has a $b$-constant restriction of codimension $c$ with
+\[
+c \le \frac{9}{K}\, |F| + \degbad(F, D) + 1.
+\]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Part (2) follows immediately from part (1). If $F$ is already affine, it becomes constant at codimension at most $1$. Otherwise, $\keff(D_{\min}, D_{\min} 2^K) = K$, so~\eqref{eq:entpen-invariant} implies $\entpen(K, \min(u_0, u_1)) + \min(u_0, u_1) \le 2$, and Lemma~\ref{lem:entpen-props}(3) yields $\min(u_0, u_1) \le 9/K$. Picking the value $b \in \{0, 1\}$ achieving $\min(u_0, u_1)$ gives part (2).
+
+We prove part (1) by strong induction on $s = |F|$ (valid simultaneously for all $D \le D_{\min} 2^K$ and all finite-dimensional spaces $V$). Since $F$ is non-affine, $F$ is non-constant and $s \ge 1$.
+
+\paragraph{Base cases.}
+If $D \le D_{\min}$, then $\keff = 0$. By Lemma~\ref{lem:witness}, $F$ has an affine restriction of codimension $s$ and $b$-constant restrictions of codimension $s + 1$ for both $b \in \{0, 1\}$. Setting $u_0 = u_1 = 2$ gives $\entpen(0, 2) + 2 = 2$. If $|F| < M_0$, then $\degbad(F, D) = s$, so Lemma~\ref{lem:witness} holds with $u_0 = u_1 = 0$ and $\entpen(\keff, 0) + 0 = 0 \le 2$.
+
+Assume now that $D > D_{\min}$ and $s \ge M_0 = 2^{K+8}$. Because $\keff(D_{\min}, D) \le K$, we have $z := 1/s \le 2^{-(K+8)} \le 2^{-(\keff + 8)}$. Flatten the top-level XOR tree of $F$ as $F(x) = L(x) + c + \sum_{r=1}^t A_r(x) B_r(x)$ with $\sum_{r=1}^t (|A_r| + |B_r| + 1) = s$ and $\sum_{r=1}^t \degbad(\mathrm{mul}(A_r, B_r), D) = \degbad(F, D)$. Since $F$ is non-affine, $t \ge 1$.
+
+\paragraph{Case 1: XOR split ($t \ge 2$).}
+Partition the top-level sum into two nonempty sub-formulas $F_1, F_2$ with $1 \le |F_1| \le |F_2|$, $|F_1| + |F_2| = s$, $F = F_1 \oplus F_2$, and $\degbad(F_1, D) + \degbad(F_2, D) = \degbad(F, D)$. Set $x = |F_1|/s \le 1/2$ and $y = |F_2|/s = 1 - x$. First restrict $F_1$ to an affine function $L_1 + c_1$ on an affine subspace $a_1 + W_1$ of codimension $c_{a,1}$. If $F_1$ is already affine, take $c_{a,1} = 0$ and $u_1 = 0$. Otherwise apply the induction hypothesis to $F_1$ to get $c_{a,1} \le u_1 |F_1| + \degbad(F_1, D)$ with $u_1 = \min(u_{1,0}, u_{1,1})$ and $\entpen(\keff, u_1) + u_1 \le 2$. On $a_1 + W_1$, $F$ equals $F_2' = (L_1 + c_1) \oplus F_2|_{a_1 + W_1}$, which has size $|F_2|$ and identical $\degbad(F_2', D) = \degbad(F_2, D)$.
+\begin{itemize}[leftmargin=2em]
+\item If $F_2'$ is affine, then $F$ is already affine at codimension $c_{a,1} \le (u_1/2) s + \degbad(F, D)$, forcing some value $b_0$ at codimension $c_{a,1} + 1$ and the opposite value $1 - b_0$ at codimension $s + 1$ (rate $1$). Since $\entpen(\keff, u_1/2) \le \frac{1}{2} \entpen(\keff, u_1) \le 1$ (from monotonicity of $\log_2$), we get $\entpen(\keff, u_1/2) + 1 \le 2$.
+\item If $F_2'$ is non-affine, apply the induction hypothesis to $F_2'$ on $W_1$, obtaining codimensions $(c_{a,2}, c_{2,0}, c_{2,1})$ and rates $(u_{2,0}, u_{2,1})$. Composing the two affine restrictions yields codimensions $(c_{a,1} + c_{a,2},\, c_{a,1} + c_{2,0},\, c_{a,1} + c_{2,1})$ with output rates $u_{0,\mathrm{out}} = x u_1 + y u_{2,0}$ and $u_{1,\mathrm{out}} = x u_1 + y u_{2,1}$. By convexity of $\entpen$ (Lemma~\ref{lem:entpen-props}(2)),
+\begin{align*}
+\entpen\bigl(\keff, \min(u_{0,\mathrm{out}}, u_{1,\mathrm{out}})\bigr) + \max(u_{0,\mathrm{out}}, u_{1,\mathrm{out}})
+&\le x\bigl(\entpen(\keff, u_1) + u_1\bigr) \\
+&\quad + y\bigl(\entpen(\keff, \min(u_{2,0}, u_{2,1})) + \max(u_{2,0}, u_{2,1})\bigr) \le 2.
+\end{align*}
+\end{itemize}
+
+\paragraph{Case 2: Unbalanced MUL gate ($t = 1$, $F = L + c + X \cdot Y$, $|X| \le |Y|$, $|X| + 1 \le \theta_{\mathrm{open}} s$).}
+If $X$ never takes the value $0$, then $X \equiv 1$ and $F = (L + c) \oplus Y$ has size $|Y| < s$ and identical $\degbad$, so the induction hypothesis on $(L+c) \oplus Y$ transfers directly. Otherwise, $X$ attains $0$, so by Lemma~\ref{lem:witness} we can force $X \equiv 0$ at codimension $|X| + 1$, making $F = L + c$ affine at rate $u_0 = (|X| + 1)/s \le \theta_{\mathrm{open}}$. One more linear equation forces $F$ to some constant $b_0$ at rate $u_0$, while Lemma~\ref{lem:witness} forces $1 - b_0$ at rate $1$. By Lemma~\ref{lem:entpen-props}(1), $\entpen(\keff, u_0) \le \frac{1}{4} u_0 \keff \le \frac{1}{4} \theta_{\mathrm{open}} K \le 3/4 < 1$, so $\entpen(\keff, u_0) + 1 \le 2$.
+
+\paragraph{Case 3: Balanced MUL gate ($t = 1$, $F = L + c + X \cdot Y$, $|X| \le |Y|$, $|X| + 1 > \theta_{\mathrm{open}} s$).}
+Set $x = |X|/s$, $y = |Y|/s$, $z = 1/s$, so $x + y + z = 1$ and $x < 1/2$. Since $\theta_{\mathrm{open}} s \ge \theta_{\mathrm{open}} M_0 \ge 2$, we have $x > \theta_{\mathrm{open}}/2 > 0$. Setting $D_{\mathrm{sm}} = \lfloor |X| D / s \rfloor$ and $D_{\mathrm{lg}} = D - D_{\mathrm{sm}}$, we have $x D > (\theta_{\mathrm{open}}/2) D_{\min} \ge 32$, so $D_{\mathrm{sm}} > x D - 1 > \frac{31}{32} x D \ge 1$ and $D_{\mathrm{lg}} \ge D - x D \ge y D \ge 1$. Taking base-2 logarithms immediately yields the budget-shift bounds
+\[
+k_A := \keff(D_{\min}, D_{\mathrm{sm}}) \ge \keff + \log_2\!\left(\tfrac{31}{32} x\right),
+\qquad
+k_B := \keff(D_{\min}, D_{\mathrm{lg}}) \ge \keff + \log_2 y.
+\]
+If $X$ is affine, then either $X$ attains $0$ (forcing $X \equiv 0$ at codimension $1 = z s$, where $\entpen(\keff, z) = 0$ since $z/2 \le 2^{-(\keff+9)}$) or $X \equiv 1$ (recursing on $(L+c) \oplus Y$ with budget $D_{\mathrm{lg}}$ and scaling output rates by $y$, using $\entpen(\keff, y u) \le y \entpen(k_B, u)$).
+
+Otherwise $X$ is non-affine. Apply the induction hypothesis to $X$ at budget $D_{\mathrm{sm}}$, yielding $0$- and $1$-constant restrictions of codimensions $c_{X,0}, c_{X,1}$ and rates $(u_A, v_A)$ satisfying
+\[
+c_{X,0} \le (x u_A + z) s + \degbad(X, D_{\mathrm{sm}}),
+\qquad
+c_{X,1} \le (x v_A + z) s + \degbad(X, D_{\mathrm{sm}}),
+\]
+and $\entpen(k_A, \min(u_A, v_A)) + \max(u_A, v_A) \le 2$. Note that forcing $X \equiv 0$ makes $F = L + c$ affine at codimension $c_{X,0}$.
+\begin{itemize}[leftmargin=2em]
+\item \textbf{Subcase 3a (Regime 1: $u_A \le v_A$).} Here $\entpen(k_A, u_A) \le 2$ and $x u_A + z \le 2x + z \le 1$. By Lemma~\ref{lem:entpen-contraction}(1), $\entpen(\keff, x u_A + z) \le x \entpen(k_A, u_A) \le 2x < 1$. Forcing $X \equiv 0$ yields an affine restriction at rate $x u_A + z$ (hence one constant value at rate $x u_A + z$, and the other at rate $1$ by Lemma~\ref{lem:witness}), satisfying $\entpen(\keff, x u_A + z) + 1 \le 2$.
+\item \textbf{Subcase 3b (Regime 2: $v_A < u_A$).} Here $\entpen(k_A, v_A) + u_A \le 2$. Consider the subspace $a_1 + W_1$ of codimension $c_{X,1}$ on which $X \equiv 1$, so $F$ reduces to $F_Y = (L + c) \oplus Y|_{a_1 + W_1}$ of size $|Y|$ and $\degbad(F_Y, D_{\mathrm{lg}}) = \degbad(Y, D_{\mathrm{lg}})$. If $F_Y$ is affine, then $F$ is already affine at rate $x v_A + z$, and Lemma~\ref{lem:entpen-contraction}(1) closes the invariant exactly as in Subcase 3a. If $F_Y$ is non-affine, apply the induction hypothesis to $F_Y$ at budget $D_{\mathrm{lg}}$, obtaining codimensions $(c_{Y,a}, c_{Y,0}, c_{Y,1})$ and rates $(u_{B,0}, u_{B,1})$ with $\entpen(k_B, \min(u_{B,0}, u_{B,1})) + \max(u_{B,0}, u_{B,1}) \le 2$. Let $b_0 \in \{0, 1\}$ be the constant forced from the affine restriction $X \equiv 0$ (at codimension $c_{X,0} + 1$). Then for $F$:
+  \begin{itemize}[leftmargin=1.5em]
+  \item $b_0$ can be forced either via $X \equiv 0$ (rate $x u_A + z$) or via $X \equiv 1$ followed by $F_Y \equiv b_0$ (rate $x v_A + y u_{B, b_0} + z$), giving rate $a = \min(x u_A + z,\, x v_A + y u_{B, b_0} + z)$,
+  \item $1 - b_0$ is forced via $X \equiv 1$ followed by $F_Y \equiv 1 - b_0$, giving rate $b = x v_A + y u_{B, 1-b_0} + z$,
+  \item an affine restriction is achieved at rate $\min(x u_A + z,\, x v_A + y \min(u_{B,0}, u_{B,1}) + z) = \min(a, b)$.
+  \end{itemize}
+  By Lemma~\ref{lem:entpen-contraction}(3), $\entpen(\keff, \min(a, b)) + \max(a, b) \le 2$, completing the induction. \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Two-Phase Shrinkage and the Log-Free Dyadic Bootstrap}
+\label{sec:dyadic}
+
+To start the dyadic bootstrap, we first establish the degree-3 base bound with zero additive constant.
+
+\begin{lemma}[Degree-3 Base Bound]
+\label{lem:c3-base}
+For every finite-dimensional $\Ftwo$-vector space $V$ and every shared-variable multiplicative formula $F$ over $V$,
+\[
+\affcodim(F, 3) \le \left\lfloor \frac{2 |F|}{3} \right\rfloor.
+\]
+\end{lemma}
+
+\begin{proof}
+We proceed by strong induction on $s = |F|$. Replace $F$ by a minimal-size equivalent formula $G$ ($|G| \le |F|$). If $|G| < s$, the induction hypothesis applies directly. Assume $|G| = s$. If $s \le 1$, then $\deg_{\Ftwo}(G) \le s + 1 \le 2 < 3$, so $\affcodim(G, 3) = 0 \le \lfloor 2s/3 \rfloor$.
+
+Assume $s \ge 2$ and flatten the top-level XOR tree of $G$ as $G(x) = L(x) + c + \sum_{r=1}^t A_r(x) B_r(x)$ with $\sum_{r=1}^t (|A_r| + |B_r| + 1) = s$. Since $s \ge 2$, we have $t \ge 1$.
+\begin{itemize}[leftmargin=2em]
+\item If $t = 1$, write $G = L + c + X \cdot Y$ with $|X| + |Y| + 1 = s$. By minimality of $G$, neither $X$ nor $Y$ is identically $0$ or identically $1$ (otherwise $G$ could be replaced by $L + c$, $(L + c) \oplus Y$, or $(L + c) \oplus X$ with strictly fewer AND gates). Hence both $X$ and $Y$ attain $0$. Without loss of generality $|X| \le |Y|$, so $2|X| + 1 \le s$. By Lemma~\ref{lem:witness}, we can force $X \equiv 0$ on an affine subspace $a + W$ of codimension at most $|X| + 1 \le \lfloor (s + 1)/2 \rfloor \le \lfloor 2s/3 \rfloor$ (since $s \ge 2$). On $a + W$, $G$ equals the affine function $L + c$, which has degree at most $1 < 3$.
+\item If $t \ge 2$, split $G = G_1 \oplus G_2$ with $G_1 = A_1 \cdot B_1$ and $G_2 = (L + c) \oplus \sum_{r=2}^t A_r B_r$, so $|G_1|, |G_2| \ge 1$ and $|G_1| + |G_2| = s$. Apply the induction hypothesis to $G_1$ to obtain an affine subspace $a_1 + W_1$ of codimension $c_1 \le \lfloor 2|G_1|/3 \rfloor$ on which $\deg_{\Ftwo}(G_1) \le 2$. Restrict $G_2$ to $a_1 + W_1$ (preserving $|G_2|$) and apply the induction hypothesis again to obtain a sub-affine subspace $a_1 + a_2 + W_2$ of additional codimension $c_2 \le \lfloor 2|G_2|/3 \rfloor$ on which $\deg_{\Ftwo}(G_2) \le 2$. On $a_1 + a_2 + W_2$, both $G_1$ and $G_2$ have degree at most $2$, hence $\deg_{\Ftwo}(G) \le 2 < 3$, and the total codimension is $c_1 + c_2 \le \lfloor 2|G_1|/3 \rfloor + \lfloor 2|G_2|/3 \rfloor \le \lfloor 2s/3 \rfloor$. \qedhere
+\end{itemize}
+\end{proof}
+
+To upgrade constant-forcing (Theorem~\ref{thm:theorem-A}) to an affine degree-codimension bound without additive constants or $\log(1/\alpha)$ overhead, we work with \emph{partially opened formulas} (\texttt{OpenFormula}), in which each AND node carries a tag in $\{\mathrm{none}, \mathrm{opened}\}$ obeying the invariant that no $\mathrm{opened}$ gate lies inside a $\mathrm{none}$ gate. For such a formula $F$:
+\begin{itemize}[leftmargin=2em]
+\item $\mathrm{sumBigUnmarked}_{M_0}(F)$ is the sum of $|G|$ over all maximal $\mathrm{none}$-tagged sub-formulas $G$ with $|G| \ge M_0$,
+\item $\spinedeg_L(F)$ bounds the degree when every maximal $\mathrm{none}$-tagged sub-formula has degree at most $L$:
+\begin{gather*}
+\spinedeg_L(\mathrm{aff}) = 1, \qquad
+\spinedeg_L(\mathrm{xor}(A, B)) = \max(\spinedeg_L(A), \spinedeg_L(B)), \\
+\spinedeg_L(\mathrm{mul}_{\mathrm{none}}(A, B)) = L, \qquad
+\spinedeg_L(\mathrm{mul}_{\mathrm{opened}}(A, B)) = \spinedeg_L(A) + \spinedeg_L(B).
+\end{gather*}
+Notice $\spinedeg_L(F) \le L \cdot \spinedeg_1(F)$ for $L \ge 1$.
+\end{itemize}
+
+\begin{lemma}[Single Pure Binary Shrinkage Round]
+\label{lem:single-round}
+Let $K \ge 1$, $D_{\min} \ge 64$, $M_0 = 2^{K+8}$, $D = D_{\min} 2^K$, and let $\theta, \varepsilon, \eta_{\mathrm{buf}} \in \Q$ satisfy $0 < \theta \le 1$, $0 \le \eta_{\mathrm{buf}} \le 1$, $\theta_{\mathrm{open}} = (1 - \eta_{\mathrm{buf}})\theta > 0$, $\theta_{\mathrm{open}} K \le 3$, $\theta_{\mathrm{open}} D_{\min} \ge 64$, $\theta_{\mathrm{open}} M_0 \ge 2$, $\frac{9}{K} + \varepsilon + \frac{1}{M_0} \le \theta$, and $1 - \varepsilon \eta_{\mathrm{buf}} \ge 0$. For every partially opened formula $F$ over $V$ (with no $\mathrm{opened}$ gate inside a $\mathrm{none}$ gate), there exist an affine subspace $a + W \subseteq V$ of codimension $c$ and an equivalent partially opened formula $F'$ on $W$ such that $|F'| \le |F|$,
+\[
+c \le \theta (|F| - |F'|), \qquad \spinedeg_1(F') \le D \cdot \spinedeg_1(F),
+\]
+and
+\[
+\mathrm{sumBigUnmarked}_{M_0}(F') \le (1 - \varepsilon \eta_{\mathrm{buf}}) \, \mathrm{sumBigUnmarked}_{M_0}(F).
+\]
+\end{lemma}
+
+\begin{proof}
+The round consists of two phases:
+\begin{enumerate}[leftmargin=2em]
+\item \textbf{Phase t.1 (Quiescence).} While there exists a maximal $\mathrm{none}$-tagged sub-formula $G$ of size $s_G \ge M_0$ with $\degbad(G, D) \le \varepsilon s_G$, apply Theorem~\ref{thm:theorem-A}(2) to force $G$ to a constant $b_G \in \Ftwo$ on an affine subspace of codimension
+\[
+\Delta c \le \frac{9}{K} s_G + \degbad(G, D) + 1 \le \left(\frac{9}{K} + \varepsilon + \frac{1}{M_0}\right) s_G \le \theta s_G,
+\]
+and replace $G$ by $\mathrm{aff}(0, b_G)$. This decreases $|F|$ by $s_G$, leaves $\spinedeg_1$ and $\mathrm{sumBigUnmarked}_{M_0}$ nonincreasing, and pays amortized codimension at most $\theta$ per deleted AND gate. When the loop terminates at a formula $F_1$ on $a_1 + W_1$, every remaining maximal $\mathrm{none}$-tagged gate $G$ of size $\ge M_0$ obeys $\degbad(G, D) \ge \varepsilon |G|$.
+
+\item \textbf{Phase t.2 (Proportional Opening Loop).} Annotate each quiescent maximal $\mathrm{none}$-tagged sub-formula $G$ of size $\ge M_0$ inside $F_1$ by following the recursive structure of $\degbad(G, D)$ (producing a tracked tree $T_1$ via \texttt{degTag}):
+\begin{itemize}[leftmargin=1.5em]
+\item a gate $H$ with $|H| < M_0$ is marked $\mathrm{origSmall}(|H|)$ (it contributes $0$ to $\mathrm{sumBigUnmarked}_{M_0}$ once exposed, yielding a mass drop of $|H|$),
+\item an unbalanced gate $H = A \cdot B$ with $\min(|A|, |B|) + 1 \le \theta_{\mathrm{open}} |H|$ is marked $\mathrm{origUnbal}$ on the smaller child and recurses into the larger child with unchanged budget $D$,
+\item a balanced gate $H$ reaching $D \le D_{\min}$ is marked $\mathrm{capped}(|H|)$ (it stays $\mathrm{none}$-tagged with degree contribution $1$ inside the opened spine),
+\item a balanced gate $H = A \cdot B$ with $D > D_{\min}$ is marked $\mathrm{origBal}$ and recurses into its smaller and larger children with proportional budgets $D_{\mathrm{sm}} = \lfloor \min(|A|, |B|) D / |H| \rfloor$ and $D_{\mathrm{lg}} = D - D_{\mathrm{sm}}$ (so $D_{\mathrm{sm}} + D_{\mathrm{lg}} = D$ and both budgets are at least $1$).
+\end{itemize}
+Define the potential $\Phi_{\eta}(T)$ recursively to sum $|H|$ at $\mathrm{capped}$ nodes, $(1 - \eta_{\mathrm{buf}})|H|$ at $\mathrm{origSmall}(|H|)$ nodes, and additively over $\mathrm{xor}$, $\mathrm{origBal}$, and $\mathrm{origUnbal}$ nodes (accounting for the buffer credit banked by unbalanced kills). By induction along the tagging recursion, every tagged sub-formula $G$ starts with potential degree at most $\max(1, D)$ and potential $\Phi_{\eta}(\mathrm{degTag}(G, D)) \le |G| - \eta_{\mathrm{buf}}\,\degbad(G, D)$. Summing over all quiescent big maximal $\mathrm{none}$-tagged sub-formulas of $F_1$ yields
+\[
+\spinedeg_{\mathrm{pot}}(T_1) \le D \cdot \spinedeg_1(F_1),
+\qquad
+\Phi_{\eta}(T_1) \le (1 - \varepsilon \eta_{\mathrm{buf}})\,\mathrm{sumBigUnmarked}_{M_0}(F_1).
+\]
+We now execute the opening loop top-down, eliminating $\mathrm{origBal}$, $\mathrm{origUnbal}$, and $\mathrm{origSmall}$ markers one at a time:
+\begin{itemize}[leftmargin=1.5em]
+\item At an $\mathrm{origBal}$ node $A \cdot B$, mark the gate $\mathrm{opened}$ (costing codimension $0$, preserving $|T|$, $\spinedeg_{\mathrm{pot}}$, and $\Phi_{\eta}$).
+\item At an $\mathrm{origSmall}(s_H)$ node $H$, leave $H$ as a maximal $\mathrm{none}$-tagged sub-formula of size $s_H < M_0$ (costing codimension $0$, contributing $0 \le (1 - \eta_{\mathrm{buf}}) s_H$ to $\mathrm{sumBigUnmarked}_{M_0}$).
+\item At an $\mathrm{origUnbal}$ node $H = A \cdot B$ with smaller child $A$ ($|A| + 1 \le \theta_{\mathrm{open}} |H|$): if $A$ attains $0$, apply Lemma~\ref{lem:witness} to force $A \equiv 0$ on a subspace of codimension $\Delta c \le |A| + 1 \le \theta_{\mathrm{open}} |H| = (1 - \eta_{\mathrm{buf}})\theta |H|$ and replace $H$ by $0$, deleting $|H|$ gates while spending only $(1 - \eta_{\mathrm{buf}})\theta |H| \le \theta |H|$ codimension and eliminating the entire contribution of $H$ from $\Phi_{\eta}$. If instead $A \equiv 1$, replace $H$ by $B$ at codimension $0$, deleting $|A| + 1$ gates without increasing $\spinedeg_{\mathrm{pot}}$ or $\Phi_{\eta}$.
+\end{itemize}
+When no tracked markers remain, the resulting partially opened formula $F'$ satisfies
+\begin{align*}
+\spinedeg_1(F') &\le \spinedeg_{\mathrm{pot}}(T_1) \le D \cdot \spinedeg_1(F_1), \\
+\mathrm{sumBigUnmarked}_{M_0}(F') &\le \Phi_{\eta}(T_1) \le (1 - \varepsilon \eta_{\mathrm{buf}})\,\mathrm{sumBigUnmarked}_{M_0}(F),
+\end{align*}
+and total Phase t.2 codimension at most $\theta(|F_1| - |F'|)$. Summing Phase t.1 and Phase t.2 gives $c \le \theta(|F| - |F'|)$. \qedhere
+\end{enumerate}
+\end{proof}
+
+We now assemble the dyadic bootstrap to prove Theorem~\ref{thm:main-deg-codim}.
+
+\begin{proof}[Proof of Theorem~\ref{thm:main-deg-codim}]
+Define the dyadic rate sequence $\alpha_j = \frac{2}{3 \cdot 2^j}$ and degree ladder $R_j$ by $R_0 = 3$ and, for $j \ge 0$ with $q_j = 12 \cdot 2^j$,
+\[
+R_{j+1} = \bigl(128 q_j \cdot 2^{5 q_j}\bigr)^{3 q_j} \max\!\bigl(2^{5 q_j + 8},\; R_j - 1\bigr) + 1.
+\]
+We claim first that $R_j \le 2^{864 \cdot 4^j}$ for every $j \ge 0$, and second that $\affcodim(F, R_j) \le \alpha_j |F|$ for every $j \ge 0$ and every multiplicative formula $F$.
+
+For the exponent bound, the base case $R_0 = 3 \le 2^{864}$ is immediate. For $j \to j + 1$, since $q_j = 12 \cdot 2^j \ge 12$, induction gives $128 q_j \le 2^{q_j}$, so $D_j := 128 q_j 2^{5 q_j} \le 2^{6 q_j}$. Hence
+\[
+D_j^{3 q_j} \le 2^{18 q_j^2} = 2^{18 \cdot 144 \cdot 4^j} = 2^{2592 \cdot 4^j}.
+\]
+Also $5 q_j + 9 = 60 \cdot 2^j + 9 \le 864 \cdot 4^j$, so $2^{5 q_j + 8} \le 2^{864 \cdot 4^j} - 1$. By the induction hypothesis $R_j - 1 \le 2^{864 \cdot 4^j} - 1$, whence
+\[
+R_{j+1} \le 2^{2592 \cdot 4^j}\bigl(2^{864 \cdot 4^j} - 1\bigr) + 1 \le 2^{(2592 + 864) \cdot 4^j} = 2^{3456 \cdot 4^j} = 2^{864 \cdot 4^{j+1}}.
+\]
+
+For the degree-codimension claim $\affcodim(F, R_j) \le \alpha_j |F|$, the base case $j = 0$ ($\alpha_0 = 2/3$, $R_0 = 3$) is Lemma~\ref{lem:c3-base}.
+
+For the inductive step $j \to j + 1$, fix $q = q_j = 12 \cdot 2^j \ge 12$ and set
+\[
+K = 5q, \qquad D_{\min} = 128q, \qquad M_0 = 2^{K+8}, \qquad D = D_{\min} 2^K,
+\]
+\[
+\theta = \frac{3}{q}, \qquad \varepsilon = \frac{1}{q}, \qquad \eta_{\mathrm{buf}} = \frac{5}{6}, \qquad \theta_{\mathrm{open}} = (1 - \eta_{\mathrm{buf}})\theta = \frac{1}{2q}.
+\]
+All hypotheses of Lemma~\ref{lem:single-round} hold verbatim: $\theta_{\mathrm{open}} K = 5/2 \le 3$, $\theta_{\mathrm{open}} D_{\min} = 64$, $\theta_{\mathrm{open}} M_0 \ge 2$, and $\frac{9}{K} + \varepsilon + \frac{1}{M_0} \le \frac{9}{5q} + \frac{1}{q} + \frac{1}{5q} = \frac{3}{q} = \theta$. Starting from $F$ viewed as an unopened \texttt{OpenFormula} (so $\spinedeg_1(F) = 1$ and $\mathrm{sumBigUnmarked}_{M_0}(F) \le |F|$), iterate Lemma~\ref{lem:single-round} for $3q$ rounds. This yields an affine subspace $a_1 + W_1$ of codimension $c_1 \le \theta(|F| - |F_1|) \le \frac{3}{q} |F|$ and an equivalent partially opened formula $F_1$ with $\spinedeg_1(F_1) \le D^{3q}$ and
+\[
+\mathrm{sumBigUnmarked}_{M_0}(F_1) \le \Bigl(1 - \frac{5}{6q}\Bigr)^{3q} |F| \le e^{-5/2} |F| \le \frac{1}{8} |F|,
+\]
+since $(17/12)^6 = 24137569/2985984 > 8$ implies $e^{5/2} = (e^{5/12})^6 \ge (17/12)^6 > 8$.
+
+Now clean up every maximal $\mathrm{none}$-tagged sub-formula $G$ of $F_1$ sequentially:
+\begin{itemize}[leftmargin=2em]
+\item If $|G| < M_0$, then $\deg_{\Ftwo}(G) \le |G| + 1 \le M_0$ already at codimension $0$.
+\item If $|G| \ge M_0$, apply the stage-$j$ induction hypothesis to reduce $G$ to degree $\le R_j - 1$ at codimension $\le \alpha_j |G|$.
+\end{itemize}
+Because maximal $\mathrm{none}$-tagged sub-formulas are pairwise disjoint, the total cleanup codimension satisfies
+\[
+c_2 \le \alpha_j \cdot \mathrm{sumBigUnmarked}_{M_0}(F_1) \le \frac{2}{3 \cdot 2^j} \cdot \frac{1}{8} |F| = \frac{1}{12 \cdot 2^j} |F| = \frac{1}{q} |F|.
+\]
+On the intersected subspace $a_1 + a_2 + W_2$ of total codimension $c_1 + c_2 \le \frac{3}{q}|F| + \frac{1}{q}|F| = \frac{4}{q}|F| = \alpha_{j+1}|F|$, every maximal $\mathrm{none}$-tagged sub-formula has degree at most $L := \max(M_0, R_j - 1)$, so the entire formula $F$ has degree at most
+\[
+\spinedeg_L(F_1) \le L \cdot \spinedeg_1(F_1) \le D^{3q} \max(M_0, R_j - 1) = R_{j+1} - 1.
+\]
+This completes the dyadic induction.
+
+Finally, for any rational $\alpha > 0$, choose the smallest $j$ with $\alpha_j \le \alpha$ (namely $j = 0$ if $\alpha \ge 2/3$, and $j = \lfloor \log_2 \lceil 2/(3\alpha) \rceil \rfloor + 1$ otherwise) and set $R_{\mathrm{bin}}(\alpha) = R_j$. For $0 < \alpha \le 1/3$ and $q = \lceil 4/\alpha \rceil$, we have $m := \lceil 2/(3\alpha) \rceil \le q$, hence $2^j = 2 \cdot 2^{\lfloor \log_2 m \rfloor} \le 2 q$ and $4^j \le 4 q^2$, giving $R_{\mathrm{bin}}(\alpha) \le 2^{864 \cdot 4 q^2} = 2^{3456 q^2}$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main-separation}]
+Let $n \ge N_{0,\mathrm{bin}} = \lceil \exp(2 \cdot 10^7) \rceil$, $k = \lfloor \log_2(n/4) \rfloor$, and $d = 2^k$. Then $k \ge 2$ and $n/8 < d \le n/4$. Set $y = \ln n \ge 2 \cdot 10^7$ (so $\sqrt{y} \ge 4400$) and $M = \lfloor \frac{1}{400}\sqrt{y} \rfloor$. Then $10 \le M$, $\frac{1}{500}\sqrt{y} \le M \le \frac{1}{400}\sqrt{y}$, and taking $\alpha = 1/M \le 1/3$ gives $q = \lceil 4/\alpha \rceil = 4M$, so Theorem~\ref{thm:main-deg-codim} yields
+\[
+R_{\mathrm{bin}}(1/M) \le 2^{3456 (4M)^2} = 2^{55296 M^2}.
+\]
+Because $M^2 \le y / 160000$ and $\ln 2 \le 1$, we have
+\[
+55296 M^2 \ln 2 \le \frac{55296}{160000} y \le \frac{y}{2} - 1,
+\]
+and therefore $R_{\mathrm{bin}}(1/M) \le e^{y/2 - 1} \le \sqrt{n} / 2 \le \lfloor \sqrt{n} \rfloor \le n/8 < d$.
+
+Let $F$ be any multiplicative formula computing $e_d$. By antitonicity of $\affcodim$, Theorem~\ref{thm:pfaffian-codim} (with $2m = d$), and Theorem~\ref{thm:main-deg-codim},
+\[
+\frac{3n}{8} \le \frac{n - d}{2} \le \affcodim(e_d, d) \le \affcodim\bigl(e_d, R_{\mathrm{bin}}(1/M)\bigr) \le \frac{|F|}{M}.
+\]
+In particular, $\affcodim(e_d, R_{\mathrm{bin}}(1/M)) \ge \lfloor n/4 \rfloor \ge n/5$, so
+\[
+|F| \ge M \cdot \frac{n}{5} \ge \frac{1}{2500}\, n \sqrt{\ln n}.
+\]
+Since $\log_2 n = (\ln n)/(\ln 2) \le 2 \ln n$ and $\sqrt{2} \le 3/2$, we also obtain $|F| \ge \frac{1}{4000} n \sqrt{\log_2 n}$. By Proposition~\ref{prop:b2-equiv}, the same bounds apply to $\mathrm{multSize}(G)$, $\mathrm{gateSize}(G)$, and $\mathrm{leafSize}(G)$ for every $\Btwo\text{-Formula} \circ \oplus$ formula $G$ computing $e_d$. Part (2) is Proposition~\ref{prop:adder-tree}.
+\end{proof}
+
+\begin{remark}[Formalized vs. Tightened Analytic Constants]
+\label{rem:constants}
+The Lean 4 formalization uses the round parameter choices $M = \lfloor \frac{1}{400}\sqrt{\ln n} \rfloor$, $\lfloor n/4 \rfloor \ge n/5$, $\ln 2 \in (1/2, 1)$, and $N_{0,\mathrm{bin}} = \lceil \exp(2 \cdot 10^7) \rceil$ solely to keep all real-analytic inequalities elementary without interval arithmetic. Tightening the algebra directly on the same Theorem~\ref{thm:main-deg-codim} bound $R_{\mathrm{bin}}(1/M) \le 2^{55296 M^2}$ by taking $M = \lfloor \sqrt{(\log_2 n) / 110592} \rfloor \approx \frac{1}{332.55}\sqrt{\log_2 n}$ (so $R_{\mathrm{bin}}(1/M) \le \sqrt{n} \le d$) and using the full Pfaffian bound $\affcodim(e_d, d) \ge \frac{3}{8} n$ yields
+\[
+\Land(e_d) \ge \left(\frac{3}{8 \sqrt{110592}} - o(1)\right) n \sqrt{\log_2 n} \ge \frac{1}{887}\, n \sqrt{\log_2 n}
+\]
+for all sufficiently large $n$. Further constant-factor optimization inside the dyadic parameters ($K, D_{\min}, \eta_{\mathrm{buf}}$) reduces the quadratic exponent coefficient $55296$ substantially without altering the proof structure.
+\end{remark}
+
+\subsection{Minimax Barrier on Variable-Disjoint Trees (\texorpdfstring{$\beta \ge 1$}{beta >= 1}) and General DAG Refutation}
+\label{sec:barriers}
+
+How far can affine degree-codimension push multiplicative formula lower bounds? Theorem~\ref{thm:main-deg-codim} achieves $R(\alpha) = 2^{O(1/\alpha^\beta)}$ with $\beta = 2$, yielding $\Omega(n \sqrt{\log n})$. We show that any degree-reduction scheme respecting the exact minimax recurrence of a variable-disjoint recursive formula family $T_d$ must satisfy $\beta \ge 1$ (namely $R(\alpha) \ge 2^{\Omega(1/\alpha)}$).
+
+For a small parameter $\varepsilon \in (0, 1]$, consider the variable-disjoint family $T_0 = \IP_m$ and
+\[
+T_{j+1} = \bigl(Q_{j,1} \oplus T_j^{(1)}\bigr) \cdot \bigl(Q_{j,2} \oplus T_j^{(2)}\bigr),
+\]
+where $T_j^{(1)}, T_j^{(2)}$ are independent copies of $T_j$ on disjoint variables and $Q_{j,1}, Q_{j,2}$ are disjoint quadratic inner products of size $|Q_{j,b}| = \varepsilon |T_j|$. To reduce $T_{d+1}$ to degree strictly below $R$, an adversary can either kill one factor completely at normalized cost $c_{\mathrm{kill}} = (\varepsilon + c(d, 0))/(2(1+\varepsilon))$ or split the degree budget as $R = R_1 + R_2$ across the two factors, paying an extra $\varepsilon$ whenever a factor is reduced to degree $\le 1$ (which forces killing its quadratic guard $Q_{j,b}$). Writing $c(d, r) = \mathrm{tdMinimaxCost}(\varepsilon, d, r)$, this defines the exact normalized minimax recurrence $c(0, R) := \mathbf{1}[R \le 1]$, $c(d+1, R) := c_{\mathrm{kill}}$ for $R \le 1$, and for $R \ge 2$,
+\[
+c(d+1, R) := \min\Bigl(c_{\mathrm{kill}},\; \min_{0 \le R_1 \le R} \frac{c(d, R_1) + \varepsilon\mathbf{1}[R_1 \le 1] + c(d, R - R_1) + \varepsilon\mathbf{1}[R - R_1 \le 1]}{2(1+\varepsilon)}\Bigr).
+\]
+
+\begin{theorem}[Unconditional $\beta \ge 1$ Minimax Barrier on $T_d$]
+\label{thm:td-barrier}
+For every $\varepsilon \in (0, 1]$, every depth $d \in \N$, and every integer $1 \le R \le 2d + 1$,
+\[
+\mathrm{tdMinimaxCost}(\varepsilon, d, R) \ge \frac{\varepsilon}{2(1 + \varepsilon)} (1 + \varepsilon)^{-\log_2(\max(2, R)/2)}.
+\]
+In particular, for every $R \ge 4$ and $R \le 2d + 1$, setting $\varepsilon = 1 / \log_2 R$ gives
+\[
+\mathrm{tdMinimaxCost}\bigl(1/\log_2 R,\, d,\, R\bigr) \ge \frac{1}{12 \log_2 R}.
+\]
+\end{theorem}
+
+\begin{proof}
+Set $\alpha = \log_2(1 + \varepsilon) > 0$, so $(1 + \varepsilon)^{-\log_2 t} = t^{-\alpha}$ for all $t > 0$. For any $u > 0$, applying $\ln u \le u - 1$ and $e^z \ge 1 + z$ gives $u^{-\alpha} = e^{-\alpha \ln u} \ge e^{-\alpha(u - 1)} \ge 1 - \alpha(u - 1)$. Applying this tangent inequality at $u = t_1 / m$ and $u = t_2 / m$ with $m = (t_1 + t_2)/2$ and averaging proves convexity:
+\begin{equation}
+\label{eq:td-convex}
+\frac{t_1^{-\alpha} + t_2^{-\alpha}}{2} \ge \Bigl(\frac{t_1 + t_2}{2}\Bigr)^{-\alpha} \qquad (t_1, t_2 > 0).
+\end{equation}
+We prove the first bound by induction on $d$. For $d = 0$, we must have $R = 1$, where the right-hand side is $\frac{\varepsilon}{2(1+\varepsilon)} \le 1 = c(0, 1)$. For the inductive step $d \to d + 1$, note that $(1+\varepsilon)^{-\log_2(\max(2, R)/2)} \le 1$, so the bound holds whenever the kill branch is taken (since $c_{\mathrm{kill}} \ge \frac{\varepsilon}{2(1+\varepsilon)}$) and whenever $R_1 \le 1$ or $R_2 = R - R_1 \le 1$ (which contributes an explicit $\varepsilon$ term in the numerator). In the remaining case $R_1 \ge 2$ and $R_2 \ge 2$, both $R_1, R_2 \le R - 2 \le 2d + 1$, so the induction hypothesis and~\eqref{eq:td-convex} applied to $t_1 = R_1 / 2$ and $t_2 = R_2 / 2$ (whose average is $R / 4$) yield
+\[
+\frac{c(d, R_1) + c(d, R_2)}{2(1 + \varepsilon)}
+\ge \frac{\varepsilon}{2(1 + \varepsilon)} \cdot \frac{(1 + \varepsilon)^{-\log_2(R/4)}}{1 + \varepsilon}
+= \frac{\varepsilon}{2(1 + \varepsilon)} (1 + \varepsilon)^{-\log_2(R/2)},
+\]
+since $-\log_2(R/4) = 1 - \log_2(R/2)$.
+
+For the specialization $R \ge 4$ and $\varepsilon = 1/L$ with $L = \log_2 R \ge 2$, we have $\frac{\varepsilon}{2(1+\varepsilon)} \ge \frac{1}{4L}$ and $(1 + 1/L)^{-\log_2(R/2)} \ge (1 + 1/L)^{-L} \ge e^{-1} \ge 1/3$ (using $(5/6)^6 \ge 1/3$), giving $\frac{1}{4L} \cdot \frac{1}{3} = \frac{1}{12 \log_2 R}$.
+\end{proof}
+
+Theorem~\ref{thm:td-barrier} shows that even an optimal pure degree-reduction theorem cannot surpass $R(\alpha) = 2^{\Omega(1/\alpha)}$ ($\beta = 1$), which corresponds to an $O(n \log n)$ ceiling for single-pass degree-codimension lower bounds on $\Land$. Notice that in the variable-disjoint setting (where no variables are shared across sub-formulas), XOR gates satisfy a sharper geometric-mean invariant corresponding directly to $\beta = 1$:
+
+\begin{proposition}[Disjoint-Variable $\beta = 1$ Cauchy-Schwarz XOR Invariant]
+\label{prop:disjoint-cs}
+For all reals $a_0, a_1, b_0, b_1 \ge 0$,
+\[
+\sqrt{\min(a_0 + b_0, a_1 + b_1) \cdot \min(a_0 + b_1, a_1 + b_0)} \le \sqrt{a_0 a_1} + \sqrt{b_0 b_1}.
+\]
+Hence if non-constant $f, g : \Ftwo^n \to \Ftwo$ depend on disjoint coordinate sets $I, J \subseteq \{1, \dots, n\}$, then their constant-forcing codimensions $c_b(h) = \constcodim(h, b)$ satisfy
+\[
+\sqrt{c_0(f \oplus g)\, c_1(f \oplus g)} \le \sqrt{c_0(f)\, c_1(f)} + \sqrt{c_0(g)\, c_1(g)}.
+\]
+\end{proposition}
+
+\begin{proof}
+By symmetry, assume $a_0 \le a_1$ and $b_0 \le b_1$, so $\min(a_0 + b_0, a_1 + b_1) = a_0 + b_0$ and $a_0 b_0 \le \sqrt{a_0 a_1 b_0 b_1}$. If $a_0 + b_1 \le a_1 + b_0$, then $b_1 - b_0 \le a_1 - a_0$, so multiplying by $a_0$ gives $a_0^2 + a_0 b_1 \le a_0 a_1 + a_0 b_0$ and hence $(a_0 + b_0)(a_0 + b_1) \le a_0 a_1 + b_0 b_1 + 2 a_0 b_0 \le (\sqrt{a_0 a_1} + \sqrt{b_0 b_1})^2$. If $a_1 + b_0 \le a_0 + b_1$, multiplying $a_1 - a_0 \le b_1 - b_0$ by $b_0$ symmetrically yields $(a_0 + b_0)(a_1 + b_0) \le a_0 a_1 + b_0 b_1 + 2 a_0 b_0 \le (\sqrt{a_0 a_1} + \sqrt{b_0 b_1})^2$. Taking square roots proves the algebraic bound. For non-constant $f, g$ on disjoint coordinate sets $I, J$, intersecting $I$-supported subspaces forcing $f \equiv b_1$ with $J$-supported subspaces forcing $g \equiv b_2$ gives $c_0(f \oplus g) \le \min(c_0(f) + c_0(g), c_1(f) + c_1(g))$ and $c_1(f \oplus g) \le \min(c_0(f) + c_1(g), c_1(f) + c_0(g))$, completing the proof.
+\end{proof}
+
+For unrestricted multiplicative DAGs, sublinear degree-codimension fails altogether:
+
+\begin{proposition}[Refutation of Sublinear Degree-Codimension for General DAGs]
+\label{prop:dag-refutation}
+For every real $\alpha < 1/2$ and every degree threshold $R \in \N$, there exist $n \ge 1$, $k \ge 1$ with $R \le 2^k \le \max(2, 2R)$, and an $\{\wedge, \oplus, 1\}$-DAG $C$ of size $n - 1$ and multiplicative depth at most $k$ computing $e_{2^k}$ such that
+\[
+\affcodim(C, R) > \alpha (n - 1).
+\]
+\end{proposition}
+
+\begin{proof}
+Pick $k = 1$ if $R \le 2$ and $k = \lfloor \log_2(R - 1) \rfloor + 1$ otherwise, so $R \le 2^k \le \max(2, 2R)$. Set $\delta = \frac{1}{2} - \alpha > 0$ and choose $n = \max\bigl(2^k + 1,\; \lceil 2^k / (2\delta) \rceil + 1\bigr)$. By Proposition~\ref{prop:adder-tree}, $e_{2^k}$ is computed by a depth-$k$ DAG $C$ of size $n - 1$. By antitonicity and Theorem~\ref{thm:pfaffian-codim}, $\affcodim(C, R) \ge \affcodim(e_{2^k}, 2^k) \ge (n - 2^k)/2 > (\frac{1}{2} - \delta) n \ge \alpha(n - 1)$.
+\end{proof}
+
+\section{Extensions to Shared-Gate DAGs and Multi-Parent DAGs}
+\label{sec:dags}
+
+In a general $\{\wedge, \oplus, 1\}$-DAG $C$, gates deviate from tree structure in two distinct ways. Under \emph{out-degree sharing}, at most $k$ gates have fan-out $\ge 2$ (model $\KShared(k)$), so removing them leaves a forest of multiplicative formulas where remaining gates still have arbitrary in-degree. Under \emph{in-degree branching}, at most $k$ gates have $|\mathrm{parentSet}_C(i)| \ge 2$, where $\mathrm{parentSet}_C(i) := \{j : L_p(i,j) \ne 0 \text{ or } R_p(i,j) \ne 0\}$, so removing them leaves a $\SparseDAG$ skew out-forest of in-degree at most $1$ across both wires combined while out-degree ($B = \infty$) and depth ($D = \infty$) remain unrestricted. These two parameters are incomparable: out-degree sharing incurs an exponential $2^{-k}$ factor (Theorem~\ref{thm:k-shared-dag}), whereas in-degree branching yields a polynomial $\Omega(n^2/(k+1))$ bound with unbounded arity on the $k$ multi-parent gates (Theorem~\ref{thm:k-multiparent-dag}). Note that $\SparseDAG$ is strictly weaker than general algebraic branching programs (ABPs) over $\Ftwo$, whose nodes compute sums $\sum_p g_p L_p(x)$ and therefore have in-degree exceeding $1$.
+
+\subsection{Out-Degree \texorpdfstring{$k$}{k}-Shared DAGs (Proof of Theorem~\ref{thm:k-shared-dag})}
+\label{sec:k-shared}
+
+Formally, a \emph{reference formula} \texttt{SharedRefFormula} over $U$ with $m$ references extends \texttt{SharedMultFormula} with reference leaves $\mathrm{ref}(j)$ ($j \in \{0, \dots, m-1\}$) of AND-cost $0$, which may occur arbitrarily many times ($B = \infty$). A \emph{$k$-shared-gate DAG} $C \in \KShared(U, k)$ consists of $k$ topological shared formulas $S_0, \dots, S_{k-1}$ where $S_j$ may reference $\mathrm{ref}(0), \dots, \mathrm{ref}(j - 1)$, together with an output formula $S_{\mathrm{out}}$ that may reference $\mathrm{ref}(0), \dots, \mathrm{ref}(k - 1)$. Its AND size is $|C| = \sum_{j=0}^{k-1} |S_j| + |S_{\mathrm{out}}|$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:k-shared-dag}]
+For any reference formula $F$ over $m$ references and any Boolean assignment $b \in \Ftwo^m$, let $F^{(b)}$ be the ordinary multiplicative formula obtained by replacing each $\mathrm{ref}(i)$ with the constant leaf $\mathrm{aff}(0, b_i)$. Clearly $|F^{(b)}| = |F|$. For any functions $g_0, \dots, g_{m-1} : U \to \Ftwo$, the exact Boolean indicator identity holds pointwise:
+\begin{equation}
+\label{eq:indicator-kshared}
+F(g_0(x), \dots, g_{m-1}(x); x) = \sum_{b \in \Ftwo^m} \left(\prod_{i=0}^{m-1} \bigl(g_i(x) + b_i + 1\bigr)\right) F^{(b)}(x),
+\end{equation}
+since the product equals $1$ for the unique $b$ with $b_i = g_i(x)$ for all $i$, and $0$ otherwise.
+
+Fix $\alpha \in \Q_{>0}$ and set $\alpha' = \alpha / 2^{k+1}$ and $R = R_{\mathrm{bin}}(\alpha') \ge 3$. Collect the list $\mathcal{L}$ of all specializations $S_j^{(b)}$ ($0 \le j < k$, $b \in \Ftwo^j$) together with $S_{\mathrm{out}}^{(b)}$ ($b \in \Ftwo^k$). The sum of AND sizes in $\mathcal{L}$ satisfies
+\[
+\sum_{H \in \mathcal{L}} |H| = \sum_{j=0}^{k-1} 2^j |S_j| + 2^k |S_{\mathrm{out}}| \le 2^k |C|.
+\]
+Applying Theorem~\ref{thm:main-deg-codim} sequentially to every formula in $\mathcal{L}$ at rate $\alpha'$ (restricting the remaining formulas to each subspace in turn, which preserves their AND sizes) yields a single affine subspace $a + W \subseteq U$ of codimension
+\[
+c \le \alpha' \sum_{H \in \mathcal{L}} |H| \le \frac{\alpha}{2^{k+1}} \cdot 2^k |C| = \frac{\alpha}{2} |C| \le \alpha |C|
+\]
+on which $\deg_{\Ftwo}(H|_{a+W}) \le R - 1$ for every $H \in \mathcal{L}$.
+
+We now prove by strong induction on $m < k$ that on $a + W$, the $m$-th shared gate satisfies $\deg_{\Ftwo}(g_m|_{a+W}) \le 2^m (R - 1)$. Using~\eqref{eq:indicator-kshared} for $S_m$, each summand multiplies $\prod_{i=0}^{m-1} (g_i + b_i + 1)$ (of degree at most $\sum_{i=0}^{m-1} 2^i (R - 1) = (2^m - 1)(R - 1)$ by the induction hypothesis) by $S_m^{(b)}$ (of degree at most $R - 1$), giving total degree at most $2^m (R - 1)$. Applying~\eqref{eq:indicator-kshared} one final time to $S_{\mathrm{out}}$ yields
+\[
+\deg_{\Ftwo}(C|_{a+W}) \le (2^k - 1)(R - 1) + (R - 1) = 2^k (R - 1) \le 2^k R - 1.
+\]
+Hence $\affcodim(C, 2^k R_{\mathrm{bin}}(\alpha / 2^{k+1})) \le \alpha |C|$.
+
+For the lower bound on $e_d$ ($d = 2^{\lfloor \log_2(n/4) \rfloor}$), let $n \ge N_{0,\mathrm{bin}}$ and $2^k \lfloor \sqrt{n} \rfloor \le n/8$. Choose $M = \lfloor \frac{1}{400}\sqrt{\ln n} \rfloor$ exactly as in the proof of Theorem~\ref{thm:main-separation}, so $R_{\mathrm{bin}}(1/M) \le \lfloor \sqrt{n} \rfloor$ and $M \ge \frac{1}{500}\sqrt{\ln n}$. Setting $\alpha = 2^{k+1}/M$ gives $2^k R_{\mathrm{bin}}(\alpha / 2^{k+1}) = 2^k R_{\mathrm{bin}}(1/M) \le 2^k \lfloor \sqrt{n} \rfloor \le n/8 < d$. Combining Theorem~\ref{thm:pfaffian-codim} with the DAG degree-codimension bound gives
+\[
+\frac{n}{5} \le \left\lfloor \frac{n}{4} \right\rfloor \le \affcodim(e_d, d) \le \frac{2^{k+1}}{M} |C|,
+\]
+and therefore $|C| \ge \frac{M n}{5 \cdot 2^{k+1}} \ge \frac{1}{5000} \cdot \frac{n}{2^k} \sqrt{\ln n}$.
+\end{proof}
+
+Notice that Theorem~\ref{thm:k-shared-dag} yields a superlinear lower bound whenever $k < \frac{1}{2}\log_2 \ln n - O(1)$, and degrades exponentially in $k$ because of the $2^k$ specializations in~\eqref{eq:indicator-kshared}.
+
+\subsection{\texorpdfstring{$\SparseDAG$}{SparseDAG(1)} and Arbitrary-Arity \texorpdfstring{$k$}{k}-Multi-Parent DAGs (Proof of Theorem~\ref{thm:k-multiparent-dag})}
+\label{sec:k-multiparent}
+
+We turn now to in-degree restrictions on unrestricted \texttt{AndXorCircuit}s. Call a circuit $C$ a $\SparseDAG$ circuit if $|\mathrm{parentSet}_C(i)| \le 1$ for every gate $i$. Every gate $i$ then takes the form
+\begin{equation}
+\label{eq:sparse1-gate}
+g_i(x) = \bigl(a_i g_{p(i)}(x) + L_i(x)\bigr)\bigl(b_i g_{p(i)}(x) + R_i(x)\bigr),
+\end{equation}
+where $p(i) < i$ is the unique parent gate (or absent if $a_i = b_i = 0$) and $L_i, R_i$ are affine forms on $V$. Notice that self-multiplication ($a_i = b_i = 1$), arbitrary depth ($D = \infty$), arbitrary fan-out ($B = \infty$), and arbitrary output XOR combinations are all permitted.
+
+\begin{lemma}[Single-Parent Gate Trichotomy over $\Ftwo$]
+\label{lem:sparse1-trichotomy}
+Let $g(x) = (a h(x) + L(x))(b h(x) + R(x))$ over $\Ftwo$, where $a, b \in \Ftwo$, $h : V \to \Ftwo$ is arbitrary, and $L, R : V \to \Ftwo$ are affine. Then at least one of the following holds:
+\begin{enumerate}[leftmargin=2em]
+\item $g$ is affine on $V$,
+\item $g$ aliases $h$ up to an affine shift: there exists an affine form $A$ such that $g(x) = h(x) + A(x)$ for all $x \in V$,
+\item there exists a non-constant affine form $K(x) = L_k(x) + c_k$ ($L_k \ne 0$) such that $K(x) = 0 \implies g(x) = 0$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We check all four cases of $(a, b) \in \Ftwo^2$, using $h^2 = h$ and $L^2 = L$ over $\Ftwo$:
+\begin{itemize}[leftmargin=2em]
+\item $(a, b) = (0, 0)$: $g = L R$. If $L$ is constant, then $g$ is affine (1). Otherwise take $K = L$ (3).
+\item $(a, b) = (1, 0)$: $g = (h + L) R$. If $R \equiv 0$, then $g \equiv 0$ is affine (1). If $R \equiv 1$, then $g = h + L$ aliases $h$ (2). Otherwise take $K = R$ (3).
+\item $(a, b) = (0, 1)$: symmetric to $(1, 0)$ using $L$.
+\item $(a, b) = (1, 1)$: $g = (h + L)(h + R) = h(1 + L + R) + L R$. Let $K = 1 + L + R$. If $K \equiv 0$, then $R = L + 1$, so $g = L(L + 1) = 0$ is affine (1). If $K \equiv 1$, then $R = L$, so $g = h + L^2 = h + L$ aliases $h$ (2). Otherwise $K$ is non-constant, and whenever $K(x) = 0$ we have $R(x) = L(x) + 1$, giving $g(x) = L(x)(L(x) + 1) = 0$ (3). \qedhere
+\end{itemize}
+\end{proof}
+
+Observe also a second algebraic property of~\eqref{eq:sparse1-gate}: because $h^2 = h$, we have
+\[
+(a h + L)(b h + R) = h(ab + a R + b L) + L R,
+\]
+so if $\deg_{\Ftwo}(h) \le \Delta$ (with $\Delta \ge 1$), then $\deg_{\Ftwo}(g) \le \Delta + 1$ (rather than $2\Delta$). Every edge along a parent chain increases the algebraic degree by at most $1$.
+
+\begin{lemma}[Dynamic Centroid Elimination on $\SparseDAG$]
+\label{lem:sparse1-centroid}
+Let $C$ be a $\SparseDAG$ circuit of size $s$ over $V$, and let $d \ge 1$. Then there exists an affine subspace $a + W \subseteq V$ of codimension $c \le \lfloor s / (d + 1) \rfloor$ on which every gate $g_i$ ($0 \le i < s$) has $\deg_{\Ftwo}(g_i|_{a+W}) \le d + 1$. In particular, $\affcodim(C, d + 2) \le \lfloor s / (d + 1) \rfloor$.
+\end{lemma}
+
+\begin{proof}
+We generalize slightly to a $\SparseDAG$ system of $m$ gates where root gates may also reference an external frozen function of degree $\le \Delta$ ($\Delta = 1$ initially), and prove by strong induction on $m$ that there exists an affine subspace of codimension $c \le \lfloor m / (d + 1) \rfloor$ on which every gate has degree $\le \Delta + d$.
+
+The parent relation forms a rooted forest on $\{0, \dots, m - 1\}$ with $p(i) < i$. Let $T_v$ denote the subtree of descendants of $v$ (including $v$).
+\begin{itemize}[leftmargin=2em]
+\item \textbf{Case 1a (Affine gate).} If some gate $i_0$ is already affine on $V$, delete $i_0$ (re-attaching its children directly with $i_0$ absorbed into their affine forms $L, R$) at codimension $0$ and apply induction to the remaining $m - 1$ gates.
+\item \textbf{Case 1b (Parent-aliasing gate).} If some gate $i_0$ satisfies $g_{i_0} = g_{p(i_0)} + A$ for an affine form $A$, contract $i_0$ into its parent $p(i_0)$ (absorbing $A$ into the children of $i_0$) at codimension $0$ and apply induction to the remaining $m - 1$ gates.
+\item \textbf{Case 2 (All subtrees small).} If $|T_v| \le d$ for every $v$, then every node has at most $d$ ancestors in the forest. Since each single-parent step raises degree by at most $+1$, every gate already has degree $\le \Delta + d$ at codimension $0$.
+\item \textbf{Case 3 (Deepest centroid kill).} Otherwise, let $v$ be the \emph{largest index} with $|T_v| \ge d + 1$. Because $p(u) < u$, every strict descendant $u \in T_v \setminus \{v\}$ satisfies $u > v$ and hence $|T_u| \le d$. By Lemma~\ref{lem:sparse1-trichotomy} (since Cases 1a and 1b failed), there exists a non-constant affine form $K$ killing $g_v \equiv 0$ on the affine hyperplane $a_0 + W_0 = \{K = 0\}$ of codimension $1$. On $a_0 + W_0$, $g_v \equiv 0$ has degree $0$, and every $u \in T_v \setminus \{v\}$ lies in the subtree $T_{c_0}$ of some child $c_0$ of $v$ (with $|T_{c_0}| \le d$), so the chain from $v$ to $u$ has length at most $|T_{c_0}| \le d$, forcing $\deg_{\Ftwo}(g_u|_{a_0 + W_0}) \le \Delta + d$ immediately. Delete the entire subtree $T_v$ (at least $d + 1$ gates) and apply the induction hypothesis to the remaining $m' = m - |T_v| \le m - (d + 1)$ gates on $W_0$. The total codimension is at most $1 + \lfloor (m - d - 1)/(d + 1) \rfloor = \lfloor m / (d + 1) \rfloor$.
+\end{itemize}
+Taking $\Delta = 1$ proves the gate-degree bound, and since $C(x)$ is an affine combination of the gates $g_i(x)$, we obtain $\deg_{\Ftwo}(C|_{a+W}) \le d + 1 < d + 2$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:k-multiparent-dag}]
+Part (1) follows immediately from Lemma~\ref{lem:sparse1-centroid} and Theorem~\ref{thm:pfaffian-codim}: taking $d = 2m - 2 \ge 2$ gives
+\[
+n - 2m \le 2 \cdot \affcodim(e_{2m}, 2m) \le 2 \left\lfloor \frac{s}{2m - 1} \right\rfloor \le \frac{2s}{2m - 1},
+\]
+so $(n - 2m)(2m - 1) \le 2s$. For $2^r \in (n/8, n/4]$ ($r \ge 2$), setting $2m = 2^r$ gives $n - 2^r \ge \frac{3}{4}n$ and $2^r - 1 \ge \frac{n - 8}{8}$, whence $3 n^2 \le 64 s + 24 n$.
+
+For part (2), let $U = \{u_0 < u_1 < \dots < u_{k-1}\} \subseteq [s]$ cover all multi-parent gates of $C$, so every $v \notin U$ has $|\mathrm{parentSet}_C(v)| \le 1$. Tracing the unique parent pointer upward from any $v \notin U$ terminates either at a root (no ancestor in $U$) or at a unique \emph{closest} (first-hit) ancestor $u_j \in U$. This partitions $[s] \setminus U$ into $k + 1$ pairwise disjoint subsets:
+\[
+[s] \setminus U = F_0 \sqcup F_1 \sqcup \dots \sqcup F_k,
+\]
+where $F_0$ has no $U$-ancestor and $F_{j+1}$ consists of non-$U$ gates whose closest $U$-ancestor is $u_j$. Because every gate outside $U$ has in-degree at most $1$, the evaluation of any gate $v \in F_{j+1}$ depends only on $x$ and the single Boolean bit $g_{u_j}(x)$, never on any other $u_{j'}$.
+
+Consequently, fixing $u_j$ to a constant $\beta \in \{0, 1\}$ decouples $F_{j+1}$ into an independent $\SparseDAG$ circuit $C_{j,\beta}$ of size $|F_{j+1}|$, while $F_0$ forms a single $\SparseDAG$ circuit $C_0$ of size $|F_0|$. The collection $\mathcal{F} = \{C_0\} \cup \{C_{j, \beta} : 0 \le j < k,\, \beta \in \{0, 1\}\}$ consists of $1 + 2k$ $\SparseDAG$ circuits whose total size is
+\[
+|F_0| + 2 \sum_{j=0}^{k-1} |F_{j+1}| = 2(s - k) - |F_0| \le 2(s - k).
+\]
+Fix any $d \ge 1$ and apply Lemma~\ref{lem:sparse1-centroid} sequentially to all $1 + 2k$ circuits in $\mathcal{F}$. This yields a single affine subspace $a + W$ of codimension
+\[
+c \le \frac{|F_0|}{d + 1} + \sum_{j=0}^{k-1} \frac{2 |F_{j+1}|}{d + 1} \le \frac{2(s - k) - |F_0|}{d + 1} \le \frac{2(s - k)}{d + 1}
+\]
+on which every specialized gate $g_p^{(b)}$ ($p \in [s]$, $b \in \Ftwo^k$) has degree at most $d + 1$ (with $g_{u_j}^{(b)} := b_j$ having degree $0$).
+
+Now expand $C(x)$ via the \emph{decoupled indicator identity} over all $b \in \Ftwo^k$: for each $j \in \{0, \dots, k-1\}$, let $\widehat{u}_j^{(b)}(x)$ be the evaluation of multi-parent gate $u_j$ when its left and right input wires read the decoupled values $g_p^{(b)}(x)$ (here $u_j$ may have arbitrary fan-in $r = \infty$). Since $g_p^{(b)}(x) = g_p(x)$ for all $p$ if and only if $b_j = g_{u_j}(x)$ for all $j$ (by topological induction on $j$), the condition $\forall j,\, \widehat{u}_j^{(b)}(x) = b_j$ holds for the unique vector $b = (g_{u_0}(x), \dots, g_{u_{k-1}}(x))$. Hence
+\[
+C(x) = \sum_{b \in \Ftwo^k} \left(\prod_{j=0}^{k-1} \bigl(\widehat{u}_j^{(b)}(x) + b_j + 1\bigr)\right) C_{\mathrm{out}}^{(b)}(x).
+\]
+On $a + W$, each linear combination feeding the left or right wire of $u_j$ has degree at most $d + 1$, so the product $\widehat{u}_j^{(b)}$ has degree at most $2(d + 1)$ regardless of the arity of $u_j$. Similarly $C_{\mathrm{out}}^{(b)}$ has degree at most $d + 1$. Thus every summand has degree at most $k \cdot 2(d + 1) + (d + 1) = (2k + 1)(d + 1)$, establishing
+\[
+\affcodim\bigl(C,\, (2k + 1)(d + 1) + 1\bigr) \le \frac{2(s - k)}{d + 1}.
+\]
+Finally, when $2(2k + 1) \le 2m - 1$ and $2m \le n$, set $q = \lfloor (2m - 1)/(2k + 1) \rfloor \ge 2$ and $d = q - 1 \ge 1$. Then $(2k + 1)(d + 1) + 1 = (2k + 1) q + 1 \le 2m$. Applying antitonicity and Theorem~\ref{thm:pfaffian-codim} yields
+\[
+n - 2m \le 2 \cdot \affcodim(e_{2m}, 2m) \le 2 \cdot \frac{2(s - k)}{q},
+\]
+so $(n - 2m) q \le 4(s - k)$, completing the proof.
+\end{proof}
+
+\section{Lean 4 Formalization Traceability and Verification Audit}
+\label{sec:lean-audit}
+
+Every definition, lemma, proposition, and theorem in this paper has been formally machine-checked in Lean 4 (\texttt{leanprover/\allowbreak lean4:v4.33.1} with Mathlib) inside the library \texttt{CircuitDiffFourier}. The full library builds with:
+\begin{center}
+{\small\texttt{cd 15-boolean-circuit-differential-fourier-duality/lean \&\& lake build CircuitDiffFourier}}
+\end{center}
+All audited declarations contain zero \texttt{sorry}, zero \texttt{admit}, zero \texttt{native\_decide}, zero \texttt{maxHeartbeats} overrides, zero compiler warnings, and zero custom axioms. Every theorem in Table~\ref{tab:lean-traceability} has been independently verified via \texttt{\#print axioms} to depend strictly on the three standard Lean 4 axioms:
+\[
+\texttt{[propext, Classical.choice, Quot.sound]}.
+\]
+
+\begin{table}[t]
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{0.93}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Paper Result & Module & Exact Theorem Identifier & Lines \\
+\midrule
+Prop.~\ref{prop:b2-equiv} & \texttt{FME} & \texttt{b2XorFormula\_sharedMultFormula\_equiv} & 447-460 \\
+Prop.~\ref{prop:b2-equiv} (compact) & \texttt{FME} & \texttt{sharedFormula\_to\_compact\_b2XorFormula} & 366-439 \\
+Thm.~\ref{thm:main-separation} ($\Btwo\circ\oplus$) & \texttt{FME} & \texttt{b2XorFormula\_elemSymm\_sqrt\_log\_no\_loglog} & 467-485 \\
+Prop.~\ref{prop:fanout1-equiv} (dir. 1) & \texttt{FME} & \texttt{fanOutOne\_circuit\_to\_sharedFormula} & 775-782 \\
+Prop.~\ref{prop:fanout1-equiv} (dir. 2) & \texttt{FME} & \texttt{sharedFormula\_to\_fanOutOne\_circuit} & 1325-1342 \\
+Prop.~\ref{prop:ip-ub} & \texttt{FME} & \texttt{innerProduct\_formula\_multSize\_le} & 1452-1481 \\
+Prop.~\ref{prop:adder-tree} & \texttt{HL} & \texttt{fullAdderTree\_elemSymm\_upper\_bound} & 8018-8024 \\
+Lem.~\ref{lem:pfaffian-deriv} & \texttt{HL} & \texttt{iterDirDeriv\_elemSymm\_eq\_pfaffianMod2} & 6968-6985 \\
+Thm.~\ref{thm:pfaffian-codim} & \texttt{HL} & \texttt{elemSymm\_even\_affDegCodim\_ge\_half\_sub} & 7239-7309 \\
+Lem.~\ref{lem:c3-base} ($c_3 \le \frac{2}{3}|F|$) & \texttt{SF} & \texttt{shared\_formula\_c3\_bound} & 2286-2290 \\
+Lem.~\ref{lem:gibbs}(1) & \texttt{PBE} & \texttt{gibbs\_binary\_entropy\_25\_lt\_32} & 182-207 \\
+Lem.~\ref{lem:gibbs}(2) & \texttt{PBE} & \texttt{gibbs\_binary\_entropy\_3600\_lt\_3751} & 213-263 \\
+Thm.~\ref{thm:theorem-A} & \texttt{PBE} & \texttt{pure\_binary\_entropy\_theorem\_A} & 1861-1903 \\
+Thm.~\ref{thm:main-deg-codim} & \texttt{PBE} & \texttt{universal\_pure\_binary\_sqrt\_log\_deg\_codim} & 3183-3194 \\
+Thm.~\ref{thm:main-separation} & \texttt{PBE} & \texttt{shared\_formula\_elemSymm\_sqrt\_log\_no\_loglog} & 3329-3393 \\
+Thm.~\ref{thm:td-barrier} (general) & \texttt{PBE} & \texttt{tdMinimaxCost\_jensen\_lower\_bound} & 3901-4006 \\
+Thm.~\ref{thm:td-barrier} ($\frac{1}{12\log_2 R}$) & \texttt{PBE} & \texttt{tdMinimaxCost\_inv\_logR\_lower\_bound} & 4012-4068 \\
+Prop.~\ref{prop:disjoint-cs} & \texttt{PBE} & \texttt{disjoint\_constCodim\_xor\_cauchy\_schwarz} & 3778-3815 \\
+Prop.~\ref{prop:dag-refutation} & \texttt{HL} & \texttt{dag\_sublinear\_degCodim\_refuted\_at\_min\_depth} & 8032-8101 \\
+Thm.~\ref{thm:k-shared-dag} & \texttt{PBE} & \texttt{k\_shared\_gate\_dag\_sqrt\_log\_no\_loglog} & 3594-3652 \\
+Thm.~\ref{thm:k-multiparent-dag}(1) & \texttt{SD} & \texttt{sparseDAG1\_elemSymm\_pow2\_explicit\_n2} & 1513-1531 \\
+Thm.~\ref{thm:k-multiparent-dag}(2) & \texttt{SD} & \texttt{decoupled\_k\_multiparent\_elemSymm\_omega\_n2\_div\_k} & 2807-2836 \\
+\bottomrule
+\end{tabular}
+\caption{Lean 4 formalization traceability table (all files under \texttt{CircuitDiffFourier/}). Module key: \texttt{FME} = \texttt{FormulaModelEquivalence.lean}, \texttt{HL} = \texttt{HeavyLightSqrtLogAndPfaffian\allowbreak SeparationBounds.lean}, \texttt{SF} = \texttt{SharedFormulaAndTwoCNF\allowbreak Bounds.lean}, \texttt{PBE} = \texttt{PureBinaryEntropySqrtLogAndMooreDet\allowbreak MultiOutputBounds.lean}, \texttt{SD} = \texttt{SparseDAGAndBoundedMultiParent\allowbreak OmegaN2Bounds.lean}. Every listed theorem compiles with zero \texttt{sorry} and strictly standard axioms \texttt{[propext, Classical.choice, Quot.sound]}.}
+\label{tab:lean-traceability}
+\end{table}
+
+\section{Open Problems}
+\label{sec:open}
+
+Several questions remain open:
+
+\begin{enumerate}[leftmargin=2em]
+\item \textbf{Closing the exponent gap from $\beta = 2$ to $\beta = 1$.} Theorem~\ref{thm:main-deg-codim} establishes $\affcodim(F, R(\alpha)) \le \alpha |F|$ with $R(\alpha) = 2^{O(1/\alpha^2)}$, while Theorem~\ref{thm:td-barrier} proves a barrier of $R(\alpha) \ge 2^{\Omega(1/\alpha)}$ on $T_d$. Improving the upper bound to $R(\alpha) = 2^{O(1/\alpha)}$ would immediately lift the multiplicative formula lower bound on $e_{2^m}$ from $\Omega(n\sqrt{\log n})$ to $\Omega(n \log n)$, matching Fischer, Meyer, and Paterson~\cite{FMP1982} even with free affine leaves and free internal XORs. The quadratic exponent in Theorem~\ref{thm:main-deg-codim} arises because each dyadic stage runs $O(q)$ rounds of degree growth $2^{O(q)}$. Eliminating the round multiplier inside a single potential would reach $\beta = 1$.
+
+\item \textbf{Pushing $\Land$ past $n \log n$ toward $n^{1+\varepsilon}$.} By Theorem~\ref{thm:td-barrier}, proving $\Land(f) = \omega(n \log n)$ for an explicit Boolean function $f$ cannot rely solely on single-pass affine degree-codimension. Can one combine affine degree-codimension with higher-order Fourier uniformity, parity-decision-tree complexity, or multi-output rank measures to reach $\Omega(n^{1+\varepsilon})$ for $\Btwo\text{-Formula} \circ \oplus$?
+
+\item \textbf{Removing the $2^{-k}$ decay for out-degree $k$-shared DAGs.} Theorem~\ref{thm:k-shared-dag} incurs a factor $2^{-k}$ because indicator specialization~\eqref{eq:indicator-kshared} enumerates all $2^k$ Boolean assignments to the $k$ shared gates. Does a superlinear lower bound hold for out-degree $k$-shared DAGs when $k = \Omega(\log n)$ or $k = n^\varepsilon$? Even proving $\omega(n)$ for $k = \log_2 n$ shared gates would bypass indicator enumeration.
+
+\item \textbf{General algebraic branching programs and superlinear $\Cand$.} Theorem~\ref{thm:k-multiparent-dag} proves $\Omega(n^2)$ for $\SparseDAG$ (in-degree $\le 1$) and $\Omega(n^2/(k+1))$ for $k$ multi-parent gates, whereas unrestricted multiplicative circuits currently stand at $\Cand(f_n) \ge \frac{3}{2} n - O(\log n)$~\cite{Braulov2026}. A concrete intermediate milestone is proving a superlinear multiplicative lower bound for Boolean algebraic branching programs over $\Ftwo$ (or depth-$O(1)$ unbounded-fan-out multiplicative circuits), where Proposition~\ref{prop:dag-refutation} rules out pure affine degree-codimension.
+\end{enumerate}
+
+{\footnotesize
+\begin{thebibliography}{99}
+\setlength{\itemsep}{0pt}
+\setlength{\parskip}{0pt}
+\setlength{\parsep}{0pt}
+
+\bibitem{BFP2016}
+J.~Boyar, M.~G. Find, and R.~Peralta.
+Small low-depth circuits for cryptographic applications.
+\emph{Cryptography and Communications}, 11(1):109-127, 2019 (preliminary version 2016).
+
+\bibitem{BPP2000}
+J.~Boyar, R.~Peralta, and D.~Pochuev.
+On the multiplicative complexity of Boolean functions over the basis $(\wedge, \oplus, 1)$.
+\emph{Theoretical Computer Science}, 235(1):43-57, 2000.
+
+\bibitem{Braulov2026}
+G.~Braulov, N.~Chukhin, A.~S. Kulikov, M.~Levitskii, G.~Levtsov, I.~Mihajlin, and A.~V. Smal.
+Explicit lower bounds on multiplicative complexity.
+\emph{arXiv preprint arXiv:2612.22834}, December 2026.
+
+\bibitem{FPT2016}
+M.~G. Find, R.~Peralta, and M.~S. Turan.
+Multiplicative complexity of Boolean functions.
+In \emph{Proceedings of the Workshop on Boolean Functions and their Applications (BFA)}, 2016.
+
+\bibitem{FMP1982}
+M.~J. Fischer, A.~R. Meyer, and M.~S. Paterson.
+$\Omega(n \log n)$ lower bounds on length of Boolean formulas.
+\emph{SIAM Journal on Computing}, 11(3):416-427, 1982.
+
+\bibitem{GPT2022}
+S.~Gryaznov, P.~Pudl\'ak, and N.~Talebanfard.
+Linear branching programs and directional affine extractors.
+In \emph{Proceedings of the 37th Computational Complexity Conference (CCC)}, pages 4:1-4:16, 2022.
+
+\bibitem{Hastad1998}
+J.~H\aa stad.
+The shrinkage exponent of De Morgan formulas is $2$.
+\emph{SIAM Journal on Computing}, 27(1):48-64, 1998.
+
+\bibitem{Kalorkoti1985}
+K.~Kalorkoti.
+A lower bound for the formula size of rational functions.
+\emph{SIAM Journal on Computing}, 14(3):678-687, 1985.
+
+\bibitem{Khrapchenko1971}
+V.~M. Khrapchenko.
+A method of determining lower bounds for the complexity of $\Pi$-schemes.
+\emph{Matematicheskie Zametki}, 10(1):83-92, 1971.
+
+\bibitem{KRT2017}
+I.~Komargodski, R.~Raz, and A.~Tal.
+Improved average-case lower bounds for De Morgan formula size: matching worst-case lower bound.
+\emph{SIAM Journal on Computing}, 46(1):37-57, 2017.
+
+\bibitem{LiZhong2024}
+X.~Li and Z.~Zhong.
+Explicit directional affine extractors and improved hardness for linear branching programs.
+In \emph{Proceedings of the 39th Computational Complexity Conference (CCC)}, 2024.
+
+\bibitem{MirwaldSchnorr1987}
+R.~Mirwald and C.~P. Schnorr.
+The multiplicative complexity of quadratic Boolean forms.
+\emph{Theoretical Computer Science}, 102(2):307-328, 1992 (FOCS 1987).
+
+\bibitem{Nechiporuk1966}
+E.~I. Nechiporuk.
+A Boolean function.
+\emph{Soviet Mathematics Doklady}, 7(4):999-1000, 1966.
+
+\bibitem{Raz2004}
+R.~Raz.
+Multi-linear formulas for permanent and determinant are of super-polynomial size.
+\emph{Journal of the ACM}, 56(2):8:1-8:17, 2009 (STOC 2004).
+
+\bibitem{Raz2009}
+R.~Raz.
+Elusive functions and lower bounds for arithmetic circuits.
+\emph{Theory of Computing}, 6(7):135-177, 2010 (STOC 2008).
+
+\bibitem{Schnorr1974}
+C.~P. Schnorr.
+Zwei lineare untere Schranken f\"ur die Komplexit\"at Boolescher Funktionen.
+\emph{Computing}, 13(2):155-171, 1974.
+
+\bibitem{Schnorr1988}
+C.~P. Schnorr.
+A $3n$ lower bound on the network complexity of Boolean functions.
+\emph{Theoretical Computer Science}, 56(2):159-165, 1988.
+
+\bibitem{Subbotovskaya1961}
+B.~A. Subbotovskaya.
+Realizations of linear functions by formulas using $\vee, \&, -$.
+\emph{Soviet Mathematics Doklady}, 2:110-112, 1961.
+
+\bibitem{Tal2017}
+A.~Tal.
+Formula lower bounds via the quantum method.
+In \emph{Proceedings of the 49th Annual ACM SIGACT Symposium on Theory of Computing (STOC)}, pages 1256-1268, 2017.
+
+\end{thebibliography}
+}
+
+\end{document}
